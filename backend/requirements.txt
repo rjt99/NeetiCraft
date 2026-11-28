@@ -1,0 +1,14 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy
+PyJWT
+httpx
+langchain
+langchain-core
+langgraph
+langgraph-prebuilt
+deepagents
+deepagents
+langchain_openai
+ddgs           # keyless public-web search fallback for the Research agent
+python-dotenv

@@ -51,17 +51,19 @@ NeetiCraft is an AI-powered policy intelligence and evaluation platform designed
   # Windows
   python -m venv .venv
   .venv\Scripts\activate
-  # ok
 
   pip install -r requirements.txt
   ```
-Configure environment variables by creating a .env file in backend/:
-ANTHROPIC_API_KEY="your-api-key-here"
-DATABASE_URL="sqlite:///./policy360.db"
+Configure environment variables by copying `backend/.env.example` to `backend/.env`:
+```bash
+cp backend/.env.example backend/.env
+```
+Set at least `OPENROUTER_API_KEY`, and review `POLICY360_SECRET` and
+`POLICY360_ADMIN_PASSWORD`. The `.env` file is ignored by Git.
 
 Launch
 ```bash
-  uvicorn app.main:app --reload --port 8000
+  python -m uvicorn app.main:app --reload --port 8000
 ```
 
 ### Frontend

@@ -1,0 +1,110 @@
+:root {
+  /* ====== Color system — pure black base, blue→orange gradient flavour ======
+     Enterprise-grade dark theme. The base and every surface are a pure-black,
+     hue-neutral grey scale so nothing competes with the content; depth comes
+     from subtle elevation steps and hairline borders, not colored fills.
+     The brand flavour is a complementary duotone: a cool blue as the calm
+     secondary voice (navigation, labels, "done" states) and a warm orange as
+     the primary action / key-number accent ("live" states, highlights). The
+     signature blue→orange gradient is reserved for a few deliberate moments —
+     the brand mark, section eyebrows, progress meters, the prediction curve,
+     and a faint ambient page glow — so it reads as premium, not loud.
+     Success/error keep conventional green/red — the one load-bearing signal
+     for meaning (status), not branding. */
+  --bg: #000000;
+  --surface: #0b0e0d;
+  --surface-muted: #111614;
+  --surface-high: #19211d;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.17);
+
+  --ink: #f1f5f2;
+  --ink-soft: rgba(212, 222, 216, 0.72);
+  --ink-faint: rgba(160, 176, 167, 0.50);
+
+  /* Warm Amber-Gold — key numbers, highlights, active emphasis */
+  --accent: #dfa855;
+  --accent-hover: #ecc078;
+  --on-accent: #141008;
+  --accent-soft: rgba(223, 168, 85, 0.12);
+  --accent-border: rgba(223, 168, 85, 0.34);
+
+  /* Cool Slate-Teal — categories, info badges, secondary voice */
+  --cyan: #5eb3b7;
+  --cyan-strong: #438e92;
+  --cyan-soft: rgba(94, 179, 183, 0.11);
+  --cyan-border: rgba(94, 179, 183, 0.28);
+  --cyan-matte: #0d1819;
+
+  /* Matte NC Green — primary action buttons & brand identity */
+  --paper-shadow: #173420;
+  --paper-deep: #295638;
+  --paper-mid: #3a704c;
+  --paper-lit: #4d8a61;
+  --paper-edge: #6da880;
+
+  --grad-main: linear-gradient(145deg, #3a704c 0%, #2d5c3d 65%, #244b31 100%);
+  --grad-flat: linear-gradient(135deg, #2d5c3d 0%, #3a704c 100%);
+  --grad-success: linear-gradient(120deg, #3a704c 0%, #52b788 55%, #dfa855 100%);
+
+  --positive: #52b788;
+  --positive-soft: rgba(82, 183, 136, 0.13);
+  --warning: #dfa855;
+  --warning-soft: rgba(223, 168, 85, 0.13);
+  --danger: #e06c75;
+  --danger-soft: rgba(224, 108, 117, 0.13);
+
+  /* ====== Fluid spacing scale (auto-responsive) ====== */
+  --space-2xs: clamp(0.25rem, 0.5vw, 0.5rem);
+  --space-xs: clamp(0.5rem, 0.8vw, 0.75rem);
+  --space-sm: clamp(0.75rem, 1.2vw, 1rem);
+  --space-md: clamp(1rem, 1.8vw, 1.5rem);
+  --space-lg: clamp(1.5rem, 2.5vw, 2.25rem);
+  --space-xl: clamp(2rem, 3.5vw, 3rem);
+
+  /* ====== Fluid type scale ====== */
+  --text-xs: clamp(0.68rem, 0.65rem + 0.15vw, 0.75rem);
+  --text-sm: clamp(0.78rem, 0.74rem + 0.2vw, 0.875rem);
+  --text-base: clamp(0.9rem, 0.85rem + 0.25vw, 1rem);
+  --text-lg: clamp(1.05rem, 0.95rem + 0.4vw, 1.25rem);
+  --text-xl: clamp(1.3rem, 1.1rem + 0.9vw, 1.75rem);
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+
+  color-scheme: dark;
+  font-family: Inter, 'Segoe UI', system-ui, -apple-system, sans-serif;
+  line-height: 1.55;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--bg);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background-color: var(--bg);
+  background-image: none;
+}
+
+#root {
+  width: 100%;
+  min-height: 100vh;
+}
+
+h1, h2, p {
+  margin: 0;
+}
+
+button {
+  font-family: inherit;
+}
