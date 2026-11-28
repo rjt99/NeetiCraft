@@ -171,6 +171,36 @@ def add_model_entry(model_id: str, label: str, note: str = "", set_default: bool
     return save_model_config(config)
 
 
+def add_models_batch(entries: list[dict]) -> dict:
+    """Add multiple OpenRouter models to model_config.json while preserving default."""
+    config = load_model_config()
+    models = config["models"]
+    by_id = {m["id"]: m for m in models}
+
+    for item in entries:
+        model_id = (item.get("id") or "").strip()
+        if not model_id:
+            continue
+        label = (item.get("label") or "").strip() or model_id
+        note = (item.get("note") or "").strip()
+        if model_id in by_id:
+            by_id[model_id]["label"] = label
+            if note:
+                by_id[model_id]["note"] = note
+            by_id[model_id]["provider"] = "openrouter"
+        else:
+            entry = {
+                "id": model_id,
+                "label": label,
+                "provider": "openrouter",
+                "note": note,
+            }
+            models.append(entry)
+            by_id[model_id] = entry
+
+    return save_model_config(config)
+
+
 def set_default_model_entry(model_id: str) -> dict:
     """Set the main/default OpenRouter model in model_config.json."""
     config = load_model_config()

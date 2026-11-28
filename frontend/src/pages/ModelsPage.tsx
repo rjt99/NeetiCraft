@@ -1,13 +1,23 @@
 import { useEffect, useState } from 'react'
 import {
   addModel,
+  addModelsBatch,
   deleteModel,
   getModels,
+  getOpenRouterFreeModels,
   saveSelectedModel,
   setDefaultModel,
   type ModelConfig,
+  type OpenRouterFreeModel,
 } from '../api'
 import { useSession } from '../session'
+
+function formatContext(ctx: number): string {
+  if (!ctx) return ''
+  if (ctx >= 1_000_000) return `${(ctx / 1_000_000).toFixed(ctx % 1_000_000 === 0 ? 0 : 1)}M ctx`
+  if (ctx >= 1_000) return `${Math.round(ctx / 1_000)}K ctx`
+  return `${ctx} ctx`
+}
 
 function ModelsPage() {
   const { user, onLogout, onModelsChange } = useSession()
@@ -21,6 +31,15 @@ function ModelsPage() {
   const [note, setNote] = useState('')
   const [setAsDefault, setSetAsDefault] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+
+  // OpenRouter free models popup state
+  const [showOpenRouterModal, setShowOpenRouterModal] = useState(false)
+  const [orLoading, setOrLoading] = useState(false)
+  const [orError, setOrError] = useState('')
+  const [orModels, setOrModels] = useState<OpenRouterFreeModel[]>([])
+  const [orFilter, setOrFilter] = useState('')
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [savingBatch, setSavingBatch] = useState(false)
 
   const syncConfig = (next: ModelConfig) => {
     setConfig(next)
@@ -45,6 +64,67 @@ function ModelsPage() {
       cancelled = true
     }
   }, [])
+
+  const openOpenRouterSearch = async () => {
+    setShowOpenRouterModal(true)
+    setOrError('')
+    setOrFilter('')
+    setSelectedIds(new Set())
+    setOrLoading(true)
+    try {
+      const list = await getOpenRouterFreeModels(user.token)
+      setOrModels(list)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to load OpenRouter models'
+      if (msg === 'unauthorized') {
+        onLogout()
+        return
+      }
+      setOrError(msg)
+    } finally {
+      setOrLoading(false)
+    }
+  }
+
+  const toggleSelectModel = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const handleSaveSelected = async () => {
+    if (selectedIds.size === 0) return
+    setSavingBatch(true)
+    setOrError('')
+    try {
+      const chosen = orModels
+        .filter((m) => selectedIds.has(m.id))
+        .map((m) => {
+          const ctx = formatContext(m.context_length)
+          const noteParts = [ctx, m.modality].filter(Boolean)
+          return {
+            id: m.id,
+            label: m.name.replace(/\s*\(free\)\s*$/i, '').trim() || m.id,
+            note: noteParts.join(' · ') || 'OpenRouter free model',
+          }
+        })
+      const updated = await addModelsBatch(user.token, chosen)
+      syncConfig(updated)
+      setShowOpenRouterModal(false)
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to save selected models'
+      if (msg === 'unauthorized') {
+        onLogout()
+        return
+      }
+      setOrError(msg)
+    } finally {
+      setSavingBatch(false)
+    }
+  }
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -113,12 +193,33 @@ function ModelsPage() {
 
   const models = config?.models ?? []
   const defaultId = config?.default ?? ''
+  const existingIds = new Set(models.map((m) => m.id))
+
+  const filterTerm = orFilter.trim().toLowerCase()
+  const filteredOrModels = filterTerm
+    ? orModels.filter(
+        (m) =>
+          m.name.toLowerCase().includes(filterTerm) ||
+          m.id.toLowerCase().includes(filterTerm) ||
+          m.description.toLowerCase().includes(filterTerm),
+      )
+    : orModels
 
   return (
     <div className="models-page">
-      <div className="home-heading">
-        <h1>OpenRouter Models</h1>
-        <p>Add OpenRouter models, manage their purpose, and choose the main model for policy processing.</p>
+      <div className="home-heading-row">
+        <div className="home-heading">
+          <h1>OpenRouter Models</h1>
+          <p>Add OpenRouter models, manage their purpose, and choose the main model for policy processing.</p>
+        </div>
+
+        <button
+          type="button"
+          className="model-action-btn primary openrouter-trigger-btn"
+          onClick={openOpenRouterSearch}
+        >
+          Search models on OpenRouter
+        </button>
       </div>
 
       {error && <div className="analysis-error">{error}</div>}
@@ -138,7 +239,7 @@ function ModelsPage() {
               type="text"
               value={modelId}
               onChange={(e) => setModelId(e.target.value)}
-              placeholder="e.g. nvidia/nemotron-3-super-120b-a12b:free"
+              placeholder="e.g. nvidia/nemotron-3-nano-30b-a3b:free"
               required
             />
           </div>
@@ -150,7 +251,7 @@ function ModelsPage() {
               type="text"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="e.g. Nemotron Super 120B"
+              placeholder="e.g. Nemotron Nano 30B"
               required
             />
           </div>
@@ -237,6 +338,102 @@ function ModelsPage() {
           )}
         </div>
       </div>
+
+      {/* OpenRouter Free Models Popup */}
+      {showOpenRouterModal && (
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Free OpenRouter Models"
+          onClick={() => !savingBatch && setShowOpenRouterModal(false)}
+        >
+          <div className="openrouter-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="openrouter-modal-head">
+              <div>
+                <h2>Free Models on OpenRouter</h2>
+                <p>Select one or more free models to add to your workspace.</p>
+              </div>
+              <span className="badge">{filteredOrModels.length} free</span>
+            </div>
+
+            <input
+              type="text"
+              className="openrouter-search"
+              value={orFilter}
+              onChange={(e) => setOrFilter(e.target.value)}
+              placeholder="Filter by name, model ID, or description…"
+              autoFocus
+            />
+
+            {orError && <div className="analysis-error">{orError}</div>}
+
+            <div className="openrouter-list">
+              {orLoading ? (
+                <p className="policy-summary">Fetching free models from OpenRouter…</p>
+              ) : filteredOrModels.length === 0 ? (
+                <p className="policy-summary">No matching free models found.</p>
+              ) : (
+                filteredOrModels.map((m) => {
+                  const checked = selectedIds.has(m.id)
+                  const alreadyAdded = existingIds.has(m.id)
+                  const ctx = formatContext(m.context_length)
+                  return (
+                    <label
+                      key={m.id}
+                      className={`openrouter-item ${checked ? 'selected' : ''}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSelectModel(m.id)}
+                      />
+                      <div className="openrouter-item-body">
+                        <div className="openrouter-item-top">
+                          <strong>{m.name}</strong>
+                          <div className="openrouter-item-tags">
+                            {ctx && <span className="openrouter-tag">{ctx}</span>}
+                            {m.modality && <span className="openrouter-tag">{m.modality}</span>}
+                            {alreadyAdded && <span className="openrouter-added">Added</span>}
+                          </div>
+                        </div>
+                        <code className="model-card-id">{m.id}</code>
+                        {m.description && (
+                          <p className="openrouter-item-desc">{m.description}</p>
+                        )}
+                      </div>
+                    </label>
+                  )
+                })
+              )}
+            </div>
+
+            <div className="openrouter-modal-footer">
+              <span className="openrouter-selected-count">
+                {selectedIds.size} selected
+              </span>
+              <div className="openrouter-modal-actions">
+                <button
+                  type="button"
+                  className="model-action-btn secondary"
+                  disabled={savingBatch}
+                  onClick={() => setShowOpenRouterModal(false)}
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  className="model-action-btn primary"
+                  disabled={savingBatch || selectedIds.size === 0}
+                  onClick={handleSaveSelected}
+                >
+                  {savingBatch ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

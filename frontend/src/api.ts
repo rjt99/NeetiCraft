@@ -102,6 +102,47 @@ export async function addModel(
   return res.json() as Promise<ModelConfig>
 }
 
+export interface OpenRouterFreeModel {
+  id: string
+  name: string
+  context_length: number
+  description: string
+  modality: string
+}
+
+export async function getOpenRouterFreeModels(token: string): Promise<OpenRouterFreeModel[]> {
+  const res = await fetch(`${API_BASE}/models/openrouter-free`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (res.status === 401) throw new Error('unauthorized')
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error((err as { detail?: string }).detail || `Request failed: ${res.status}`)
+  }
+  const data = (await res.json()) as { models: OpenRouterFreeModel[] }
+  return data.models
+}
+
+export async function addModelsBatch(
+  token: string,
+  models: { id: string; label: string; note?: string }[],
+): Promise<ModelConfig> {
+  const res = await fetch(`${API_BASE}/models/batch`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ models }),
+  })
+  if (res.status === 401) throw new Error('unauthorized')
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}))
+    throw new Error((err as { detail?: string }).detail || `Request failed: ${res.status}`)
+  }
+  return res.json() as Promise<ModelConfig>
+}
+
 export async function setDefaultModel(token: string, id: string): Promise<ModelConfig> {
   const res = await fetch(`${API_BASE}/models/default`, {
     method: 'PUT',

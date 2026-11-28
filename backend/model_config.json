@@ -1,23 +1,23 @@
 {
-  "default": "perplexity/pplx-decider-v1.3:free",
+  "default": "baidu/ernie-5.5-flash-preview:free",
   "models": [
-    {
-      "id": "nvidia/nemotron-3-super-120b-a12b:free",
-      "label": "Nemotron Super 120B",
-      "provider": "openrouter",
-      "note": "Primary policy reasoning \u00b7 262K context"
-    },
-    {
-      "id": "nvidia/nemotron-3-nano-30b-a3b:free",
-      "label": "Nemotron Nano 30B",
-      "provider": "openrouter",
-      "note": "Fast synthesis & chat \u00b7 256K context"
-    },
     {
       "id": "perplexity/pplx-decider-v1.3:free",
       "label": "Perplexity Decider v1.3",
       "provider": "openrouter",
-      "note": ""
+      "note": "Default OpenRouter model"
+    },
+    {
+      "id": "baidu/ernie-5.5-flash-preview:free",
+      "label": "Baidu: ERNIE-5.5-Flash-Preview",
+      "provider": "openrouter",
+      "note": "1.0M ctx \u00b7 text->text"
+    },
+    {
+      "id": "google/lyria-3-pro-preview",
+      "label": "Google: Lyria 3 Pro Preview",
+      "provider": "openrouter",
+      "note": "1.0M ctx \u00b7 text+image->text+audio"
     }
   ]
 }

@@ -138,3 +138,13 @@ class ModelCreateRequest(BaseModel):
 
 class ModelDefaultRequest(BaseModel):
     id: str
+
+
+class ModelBatchItem(BaseModel):
+    id: str
+    label: str
+    note: str = ""
+
+
+class ModelBatchCreateRequest(BaseModel):
+    models: list[ModelBatchItem]

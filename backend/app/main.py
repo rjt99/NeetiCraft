@@ -1,6 +1,8 @@
 """NeetiCraft backend — FastAPI app with JWT auth over SQLite."""
 from contextlib import asynccontextmanager
 
+import httpx
+
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -16,6 +18,7 @@ from .config import (
     DEFAULT_ADMIN_PASSWORD,
     DEFAULT_ADMIN_USERNAME,
     add_model_entry,
+    add_models_batch,
     delete_model_entry,
     load_model_config,
     set_default_model_entry,
@@ -32,6 +35,7 @@ from .schemas import (
     JobOut,
     LoginEventOut,
     LoginRequest,
+    ModelBatchCreateRequest,
     ModelCreateRequest,
     ModelDefaultRequest,
     PolicyCardOut,
@@ -98,6 +102,50 @@ def add_model(body: ModelCreateRequest, _: User = Depends(get_current_user)):
     if not model_id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Model ID is required")
     return add_model_entry(model_id, body.label, body.note, body.set_as_default)
+
+
+@app.get("/models/openrouter-free")
+def list_openrouter_free_models(_: User = Depends(get_current_user)):
+    """Fetch live free models from OpenRouter API for the model picker modal."""
+    try:
+        resp = httpx.get("https://openrouter.ai/api/v1/models", timeout=20.0)
+        resp.raise_for_status()
+        raw_models = resp.json().get("data", [])
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status.HTTP_502_BAD_GATEWAY,
+            f"Failed to fetch models from OpenRouter: {exc}",
+        ) from exc
+
+    free_models = []
+    for item in raw_models:
+        mid = item.get("id", "")
+        pricing = item.get("pricing") or {}
+        is_free = mid.endswith(":free") or (
+            str(pricing.get("prompt", "")) == "0"
+            and str(pricing.get("completion", "")) == "0"
+        )
+        if not is_free or not mid:
+            continue
+        arch = item.get("architecture") or {}
+        free_models.append({
+            "id": mid,
+            "name": item.get("name") or mid,
+            "context_length": item.get("context_length") or 0,
+            "description": (item.get("description") or "").strip(),
+            "modality": arch.get("modality") or "",
+        })
+
+    free_models.sort(key=lambda m: m["name"].lower())
+    return {"models": free_models}
+
+
+@app.post("/models/batch", status_code=status.HTTP_201_CREATED)
+def add_models_in_batch(body: ModelBatchCreateRequest, _: User = Depends(get_current_user)):
+    """Add multiple OpenRouter models to model_config.json without changing default."""
+    if not body.models:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No models selected")
+    return add_models_batch([m.model_dump() for m in body.models])
 
 
 @app.put("/models/default")

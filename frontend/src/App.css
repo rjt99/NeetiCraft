@@ -4899,3 +4899,350 @@ ul.cons li::before { content: '\2013'; position: absolute; left: 0; color: var(-
   opacity: 0.4;
   cursor: not-allowed;
 }
+
+/* ================= OpenRouter Free Models Popup ================= */
+
+.openrouter-trigger-btn {
+  padding: 0.6em 1.1em;
+  font-size: var(--text-sm);
+}
+
+.openrouter-modal {
+  width: min(100%, 46rem);
+  max-height: 84vh;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.92);
+}
+
+.openrouter-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.openrouter-modal-head h2 {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.openrouter-modal-head p {
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+  margin-top: 0.2rem;
+}
+
+.openrouter-search {
+  width: 100%;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.6em 0.85em;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  color: var(--ink);
+  outline: none;
+}
+
+.openrouter-search:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px var(--cyan-soft);
+}
+
+.openrouter-list {
+  flex: 1;
+  min-height: 12rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-right: 0.25rem;
+}
+
+.openrouter-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.openrouter-item:hover {
+  border-color: var(--border-strong);
+}
+
+.openrouter-item.selected {
+  border-color: var(--paper-edge);
+  background: rgba(58, 112, 76, 0.14);
+}
+
+.openrouter-item input[type="checkbox"] {
+  margin-top: 0.25rem;
+  accent-color: var(--paper-lit);
+  flex-shrink: 0;
+}
+
+.openrouter-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.openrouter-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.openrouter-item-top strong {
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.openrouter-item-tags {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.openrouter-tag {
+  font-size: 0.65rem;
+  padding: 0.15em 0.55em;
+  border-radius: 999px;
+  background: var(--cyan-soft);
+  color: var(--cyan);
+  border: 1px solid var(--cyan-border);
+}
+
+.openrouter-added {
+  font-size: 0.65rem;
+  padding: 0.15em 0.55em;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid var(--accent-border);
+  font-weight: 600;
+}
+
+.openrouter-item-desc {
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.openrouter-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--border);
+}
+
+.openrouter-selected-count {
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+.openrouter-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.model-action-btn.secondary {
+  background: var(--surface-muted);
+  color: var(--ink-soft);
+  border: 1px solid var(--border-strong);
+}
+
+.model-action-btn.secondary:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: var(--ink-faint);
+}
+
+/* ================= Agent Pipeline DAG Graph ================= */
+
+.dag-scroll {
+  width: 100%;
+  overflow-x: auto;
+  padding: var(--space-xs) 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+.dag-canvas {
+  position: relative;
+  margin: 0 auto;
+}
+
+.dag-parallel-label {
+  position: absolute;
+  top: 4px;
+  text-align: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.dag-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dag-edge {
+  fill: none;
+  stroke-width: 1.75;
+  transition: stroke 0.25s ease, opacity 0.25s ease;
+}
+
+.dag-edge.pending {
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-dasharray: 4 4;
+}
+
+.dag-edge.active {
+  stroke: var(--warning);
+  stroke-width: 2.25;
+  stroke-dasharray: 6 4;
+  animation: dag-flow 0.9s linear infinite;
+}
+
+.dag-edge.done {
+  stroke: var(--positive);
+  stroke-width: 2;
+}
+
+@keyframes dag-flow {
+  from { stroke-dashoffset: 20; }
+  to   { stroke-dashoffset: 0; }
+}
+
+.dag-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.18rem;
+  padding: 0.38rem 0.6rem;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-align: left;
+  cursor: default;
+  transition: border-color 0.18s ease, background 0.18s ease, transform 0.15s ease, box-shadow 0.18s ease;
+}
+
+.dag-node.pending {
+  opacity: 0.62;
+}
+
+.dag-node.running {
+  border-color: var(--warning);
+  background: rgba(223, 168, 85, 0.09);
+  box-shadow: 0 0 0 2px rgba(223, 168, 85, 0.2);
+}
+
+.dag-node.done {
+  cursor: pointer;
+  border-color: rgba(82, 183, 136, 0.48);
+  background: rgba(58, 112, 76, 0.16);
+}
+
+.dag-node.done:hover {
+  border-color: var(--paper-edge);
+  background: rgba(58, 112, 76, 0.26);
+  transform: translateY(-1px);
+}
+
+.dag-node.selected {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 2px var(--cyan-soft);
+}
+
+.dag-node-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.dag-node-num {
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.62rem;
+  font-weight: 700;
+  background: var(--surface-high);
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.dag-node.running .dag-node-num {
+  background: var(--warning);
+  color: #141008;
+}
+
+.dag-node.done .dag-node-num {
+  background: var(--paper-deep);
+  color: #ffffff;
+}
+
+.dag-node-name {
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+
+.dag-node-check {
+  margin-left: auto;
+  color: var(--positive);
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.dag-node-meta {
+  font-size: 0.64rem;
+  color: var(--ink-faint);
+  padding-left: 1.5rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dag-node.done .dag-node-meta {
+  color: var(--ink-soft);
+}

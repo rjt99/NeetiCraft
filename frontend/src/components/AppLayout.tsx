@@ -16,7 +16,7 @@ import UserModal from './UserModal'
  *  brand topbar, user modal, and the session handed down via outlet context. */
 function AppLayout({ user, onLogout }: Session) {
   const [showUserModal, setShowUserModal] = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true)
   const [models, setModels] = useState<ModelOption[]>([])
   const [selectedModel, setSelectedModel] = useState('')
   const navigate = useNavigate()

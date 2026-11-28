@@ -633,7 +633,12 @@ async def run_pipeline(
                 note = "output was not valid JSON — retrying once with a repair instruction"
             except Exception as exc:
                 if not _is_transient(exc) or transient_retries >= len(TRANSIENT_BACKOFF_SECONDS):
-                    failure = f"{stage.name} agent failed: {type(exc).__name__}."
+                    detail = str(exc).strip().splitlines()[0][:240] if str(exc).strip() else ""
+                    failure = (
+                        f"{stage.name} agent failed: {type(exc).__name__} — {detail}"
+                        if detail
+                        else f"{stage.name} agent failed: {type(exc).__name__}."
+                    )
                     break
                 delay = TRANSIENT_BACKOFF_SECONDS[transient_retries] + random.uniform(0, 5)
                 transient_retries += 1
