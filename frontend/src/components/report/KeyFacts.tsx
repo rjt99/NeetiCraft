@@ -53,47 +53,55 @@ function KeyFacts({
         </span>
       </div>
 
-      <ul className="fact-list">
-        {facts.map((fact) => (
-          <li key={fact}>{fact}</li>
-        ))}
-      </ul>
+      <details className="anatomy-details">
+        <summary>
+          View grounding &amp; citations ({refs.length} sources · {facts.length} key facts
+          {conflicts?.length ? ` · ${conflicts.length} conflicts` : ''}
+          {gaps?.length ? ` · ${gaps.length} gaps` : ''})
+        </summary>
 
-      {refs.length > 0 && (
-        <div className="source-block">
-          <span className="story-label">Sources</span>
-          <ul className="source-list">
-            {refs.map((ref, index) => (
-              <SourceItem key={`${ref.title}-${index}`} source={ref} />
-            ))}
-          </ul>
-        </div>
-      )}
+        <ul className="fact-list">
+          {facts.map((fact) => (
+            <li key={fact}>{fact}</li>
+          ))}
+        </ul>
 
-      {(conflicts?.length || gaps?.length) ? (
-        <div className="evidence-cols">
-          {conflicts && conflicts.length > 0 && (
-            <div className="evidence-col conflicts">
-              <span className="story-label">Conflicting evidence</span>
-              <ul className="fact-list tight">
-                {conflicts.map((c) => (
-                  <li key={c}>{c}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {gaps && gaps.length > 0 && (
-            <div className="evidence-col gaps">
-              <span className="story-label">Evidence gaps</span>
-              <ul className="fact-list tight">
-                {gaps.map((g) => (
-                  <li key={g}>{g}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      ) : null}
+        {refs.length > 0 && (
+          <div className="source-block">
+            <span className="story-label">Sources</span>
+            <ul className="source-list">
+              {refs.map((ref, index) => (
+                <SourceItem key={`${ref.title}-${index}`} source={ref} />
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {(conflicts?.length || gaps?.length) ? (
+          <div className="evidence-cols">
+            {conflicts && conflicts.length > 0 && (
+              <div className="evidence-col conflicts">
+                <span className="story-label">Conflicting evidence</span>
+                <ul className="fact-list tight">
+                  {conflicts.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {gaps && gaps.length > 0 && (
+              <div className="evidence-col gaps">
+                <span className="story-label">Evidence gaps</span>
+                <ul className="fact-list tight">
+                  {gaps.map((g) => (
+                    <li key={g}>{g}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </details>
     </section>
   )
 }

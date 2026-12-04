@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadSelectedModel, streamAnalysis, type Report } from '../api'
+import { getServerConfig, loadSelectedModel, streamAnalysis, type Report } from '../api'
 import type { StreamEntry } from '../components/SharedStreamBox'
-import type { StepState } from '../types'
+import type { AgentTier, StepState } from '../types'
 
 export interface AnalysisRun {
   /** Backend job id for this run, e.g. "Job-07-24 06-08-2026". Empty until
    *  the server has created the job and sent its `job_created` event. */
   jobId: string
+  tiers: AgentTier[]
   steps: StepState[]
   streamLines: StreamEntry[]
   agentResults: Record<string, Record<string, unknown>>
@@ -35,6 +36,7 @@ export function useAnalysisRun(
   onUnauthorized: () => void,
 ): AnalysisRun {
   const [jobId, setJobId] = useState('')
+  const [tiers, setTiers] = useState<AgentTier[]>([])
   const [steps, setSteps] = useState<StepState[]>([])
   const [streamLines, setStreamLines] = useState<StreamEntry[]>([])
   const [agentResults, setAgentResults] = useState<Record<string, Record<string, unknown>>>({})
@@ -71,12 +73,21 @@ export function useAnalysisRun(
     setError('')
     setStopped(false)
 
+    getServerConfig()
+      .then((cfg) => {
+        if (!controller.signal.aborted && Array.isArray(cfg.tiers)) {
+          setTiers(cfg.tiers)
+        }
+      })
+      .catch(() => {})
+
     streamAnalysis(
       policy,
       token,
       (event) => {
         if (event.type === 'job_created') {
           setJobId(event.job_id)
+          if (event.tiers) setTiers(event.tiers)
         } else if (event.type === 'step_start') {
           setSteps((prev) => {
             const exists = prev.some((s) => s.name === event.agent)
@@ -152,6 +163,7 @@ export function useAnalysisRun(
     error,
     stopped,
     totalTokens: steps.reduce((sum, step) => sum + (step.tokens ?? 0), 0),
+    tiers,
     running: Boolean(policy) && !report && !error && !stopped,
     // Retry from where it failed: resume the same job so completed stages are
     // replayed from cache and the run picks up at the failed agent.

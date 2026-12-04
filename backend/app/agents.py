@@ -49,7 +49,7 @@ from .config import (
     read_prompt,
     resolve_model_entry,
 )
-from .websearch import RESEARCH_TOOLS, start_retrieval_ledger, verify_citations
+from .websearch import prefetch_policy_dossier, verify_citations
 
 
 @dataclass(frozen=True)
@@ -67,48 +67,46 @@ class Stage:
     uses_tools: bool = False
 
 
-# The prompt text itself lives in prompts/runtime/*.txt, not here — this is
-# just the wiring. Templates use `string.Template` ($policy/$intake/...)
+# The prompt text itself lives in prompts/*.md, not here — this is
+# just the wiring. Templates use `string.Template` ($policy/$web_context/...)
 # rather than str.format(), since the JSON-schema instructions are full of
 # literal {braces} that would collide with format-style placeholders.
 # The stages organized in parallel execution tiers based on dependencies:
-# Tier 0: Intake
-# Tier 1: Research (requires Intake, executes web tools)
-# Tier 2: { Causality, Impact, Comparators } (can execute in parallel!)
-# Tier 3: Forecast (requires all Tier 2 outputs)
-# Tier 4: Stakeholders (requires Forecast, Causality, Impact)
-# Tier 5: Alternatives (requires Forecast, Comparators, Causality, Impact)
-# Tier 6: Red-team (requires Stakeholders & Alternatives)
+# Tier 0: Intake & Research (uses Python pre-fetched web dossier, no tool loop)
+# Tier 1: { Causality, Impact, Comparators, Execution & Coherence } (in parallel)
+# Tier 2: Forecast (requires Tier 1 core outputs)
+# Tier 3: Deliberative Scrutiny (Stakeholders + Alternatives + Red-team merged)
 _STAGE_TIERS: tuple[tuple[Stage, ...], ...] = (
-    (Stage("Intake", "intake", "Policy parsed and statutory anatomy defined", "intake.txt"),),
-    (Stage("Research", "research", "Empirical data & gazettes retrieved", "research.txt",
-           needs=("intake",), uses_tools=True),),
+    (Stage("Intake & Research", "intake_research", "Statutory anatomy & empirical dossier synthesized", "intake_research.md"),),
     (
-        Stage("Causality", "causality", "Causal genealogy & triggers reconstructed", "causality.txt",
-              needs=("intake", "research")),
-        Stage("Impact", "impact", "Multi-dimensional empirical impact quantified", "impact.txt",
-              needs=("intake", "research")),
-        Stage("Comparators", "comparators", "Global structural analogs benchmarked", "comparators.txt",
-              needs=("intake", "research")),
-        Stage("Conflict", "conflict", "Cross-scheme policy friction & overlaps detected", "conflict.txt",
-              needs=("intake", "research")),
-        Stage("Implementation", "implementation", "State delivery gap & execution bottlenecks mapped", "implementation.txt",
-              needs=("intake", "research")),
-        Stage("Budget", "budget", "Fiscal absorption & lapsing expenditure audited", "budget.txt",
-              needs=("intake", "research")),
+        Stage("Causality", "causality", "Causal genealogy & triggers reconstructed", "causality.md",
+              needs=("intake_research",)),
+        Stage("Impact", "impact", "Multi-dimensional empirical impact quantified", "impact.md",
+              needs=("intake_research",)),
+        Stage("Comparators", "comparators", "Global structural analogs benchmarked", "comparators.md",
+              needs=("intake_research",)),
+        Stage("Execution & Coherence", "execution", "Delivery gaps, fiscal absorption & cross-scheme conflicts audited", "execution.md",
+              needs=("intake_research",)),
     ),
-    (Stage("Forecast", "forecast", "Predictive trajectory & scenarios modeled", "forecast.txt",
-           needs=("intake", "research", "causality", "impact", "comparators")),),
-    (Stage("Stakeholders", "stakeholders", "Coalition & stakeholder matrix mapped", "stakeholders.txt",
-           needs=("intake", "research", "causality", "impact", "forecast")),),
-    (Stage("Alternatives", "alternatives", "Structural policy alternatives weighed", "alternatives.txt",
-           needs=("intake", "research", "causality", "impact", "comparators", "forecast")),),
-    (Stage("Red-team", "redteam", "Adversarial stress-testing & vulnerability audit", "redteam.txt",
-           needs=("intake", "research", "causality", "impact", "forecast",
-                  "stakeholders", "alternatives")),),
+    (Stage("Forecast", "forecast", "Predictive trajectory & scenarios modeled", "forecast.md",
+           needs=("intake_research", "causality", "impact", "comparators")),),
+    (Stage("Deliberative Scrutiny", "scrutiny", "Stakeholders, policy alternatives & red-team audit synthesized", "scrutiny.md",
+           needs=("intake_research", "causality", "impact", "comparators", "forecast")),),
 )
 
 _STAGES: tuple[Stage, ...] = tuple(stage for tier in _STAGE_TIERS for stage in tier)
+
+
+def get_pipeline_tiers() -> list[dict[str, Any]]:
+    """Return the backend-defined execution tiers (serial vs parallel) for UI rendering."""
+    return [
+        {
+            "id": f"tier-{idx}",
+            "parallel": len(tier) > 1,
+            "agents": [{"key": s.key, "name": s.name} for s in tier],
+        }
+        for idx, tier in enumerate(_STAGE_TIERS)
+    ]
 
 
 def _validate_stages() -> None:
@@ -126,13 +124,13 @@ def _validate_stages() -> None:
                 f"Stage {stage.name!r} needs {missing}, which no earlier stage produces"
             )
 
-        declared = {"policy", *stage.needs}
+        declared = {"policy", "web_context", *stage.needs}
         used = set(_prompt_template(stage.prompt_file).get_identifiers())
         if undeclared := sorted(used - declared):
             raise RuntimeError(
                 f"{stage.prompt_file} reads {undeclared} which {stage.name!r} does not declare in needs"
             )
-        if unused := sorted(declared - used - {"policy"}):
+        if unused := sorted(declared - used - {"policy", "web_context"}):
             raise RuntimeError(
                 f"{stage.name!r} declares {unused} but {stage.prompt_file} never uses it"
             )
@@ -150,13 +148,16 @@ _validate_stages()  # after _prompt_template — the check reads the templates
 
 @lru_cache(maxsize=None)
 def _system_prefix() -> str:
-    return read_prompt("system_prefix.txt")
+    return read_prompt("system_prefix.md")
 
 
 def _stage_prompt(stage: Stage, policy: str, ctx: dict[str, Any]) -> str:
     """Substitute exactly the upstream outputs this stage declared — nothing
     more, so a prompt can never quietly depend on context it didn't ask for."""
-    substitutions = {"policy": policy}
+    substitutions = {
+        "policy": policy,
+        "web_context": ctx.get("web_context", ""),
+    }
     for key in stage.needs:
         substitutions[key] = json.dumps(ctx.get(key, {}), ensure_ascii=False)
     return _prompt_template(stage.prompt_file).safe_substitute(substitutions)
@@ -278,24 +279,175 @@ def _traffic_light(bars: dict[str, Any]) -> dict[str, str]:
     return states
 
 
+def _kg_id(prefix: str, label: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")[:48] or "item"
+    return f"{prefix}:{slug}"
+
+
+def build_knowledge_graph(report: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Deterministically build (kg_nodes, kg_edges) from an assembled report."""
+    nodes_by_id: dict[str, dict[str, Any]] = {}
+    edges: list[dict[str, Any]] = []
+    seen_edges: set[tuple[str, str, str]] = set()
+
+    def add_node(node_id: str, label: str, node_type: str, **meta: Any) -> str:
+        if node_id not in nodes_by_id:
+            clean_meta = {k: v for k, v in meta.items() if v not in (None, "", [])}
+            nodes_by_id[node_id] = {
+                "id": node_id,
+                "label": label,
+                "type": node_type,
+                "meta": clean_meta,
+            }
+        return node_id
+
+    def add_edge(source: str, target: str, relation: str, **meta: Any) -> None:
+        key = (source, target, relation)
+        if key in seen_edges:
+            return
+        seen_edges.add(key)
+        clean_meta = {k: v for k, v in meta.items() if v not in (None, "", [])}
+        edges.append({
+            "source": source,
+            "target": target,
+            "relation": relation,
+            "meta": clean_meta,
+        })
+
+    pol = report.get("policy") or {}
+    policy_name = str(pol.get("name") or "Policy").strip()
+    root_id = add_node(
+        _kg_id("policy", policy_name),
+        policy_name,
+        "policy",
+        category=pol.get("category"),
+        status=pol.get("status"),
+        healthScore=pol.get("healthScore"),
+    )
+
+    ministry = str(pol.get("ministry") or "").strip()
+    if ministry and ministry != "—":
+        m_id = add_node(_kg_id("ministry", ministry), ministry, "ministry")
+        add_edge(root_id, m_id, "ADMINISTERED_BY")
+
+    for body in (pol.get("administeringBodies") or [])[:2]:
+        b_label = str(body).strip()
+        if b_label:
+            b_id = add_node(_kg_id("ministry", b_label), b_label, "ministry")
+            add_edge(root_id, b_id, "EXECUTED_BY")
+
+    causal = report.get("causalStory") or {}
+    for trig in (causal.get("triggerEvents") or [])[:3]:
+        t_label = str(trig).strip()
+        if t_label:
+            t_id = add_node(_kg_id("trigger", t_label), t_label[:80], "trigger", fullText=t_label)
+            add_edge(t_id, root_id, "TRIGGERED")
+    for ev in (causal.get("unifiedTimeline") or [])[:4]:
+        if not isinstance(ev, dict):
+            continue
+        if ev.get("kind") in ("cause", "trigger"):
+            t_label = str(ev.get("tagline") or "").strip()
+            if t_label:
+                t_id = add_node(_kg_id("trigger", t_label), t_label[:80], "trigger", date=ev.get("date"))
+                add_edge(t_id, root_id, "TRIGGERED")
+        sh = ev.get("stakeholder")
+        if isinstance(sh, dict) and sh.get("name"):
+            sh_name = str(sh["name"]).strip()
+            sh_id = add_node(_kg_id("stakeholder", sh_name), sh_name, "stakeholder")
+            add_edge(sh_id, root_id, "PRESSURED", action=sh.get("action"))
+
+    related = report.get("relatedPolicies") or {}
+    rel_map = {
+        "supports": "SUPPORTS",
+        "dependsOn": "DEPENDS_ON",
+        "inTensionWith": "IN_TENSION_WITH",
+        "predecessor": "PREDECESSOR_OF",
+    }
+    for field, rel_name in rel_map.items():
+        for item in (related.get(field) or [])[:2]:
+            s_label = str(item).strip()
+            if s_label:
+                s_id = add_node(_kg_id("scheme", s_label), s_label[:80], "scheme")
+                if field == "predecessor":
+                    add_edge(s_id, root_id, rel_name)
+                else:
+                    add_edge(root_id, s_id, rel_name)
+
+    conflict = report.get("conflict") or {}
+    for item in (conflict.get("detectedConflicts") or [])[:4]:
+        if not isinstance(item, dict):
+            continue
+        c_name = str(item.get("conflicting_scheme") or "").strip()
+        if c_name:
+            c_id = add_node(
+                _kg_id("scheme", c_name),
+                c_name,
+                "scheme",
+                ministry=item.get("ministry"),
+                severity=item.get("severity"),
+            )
+            add_edge(
+                root_id,
+                c_id,
+                "CONFLICTS_WITH",
+                conflictType=item.get("conflict_type"),
+                severity=item.get("severity"),
+            )
+
+    s_map = report.get("stakeholderMap") or {}
+    for sh in (s_map.get("stakeholders") or [])[:5]:
+        if not isinstance(sh, dict):
+            continue
+        sh_name = str(sh.get("name") or "").strip()
+        if sh_name:
+            stance = str(sh.get("stance") or "neutral").upper()
+            sh_id = add_node(
+                _kg_id("stakeholder", sh_name),
+                sh_name,
+                "stakeholder",
+                category=sh.get("category"),
+                stance=sh.get("stance"),
+                influence=sh.get("influence"),
+            )
+            add_edge(sh_id, root_id, f"STANCE_{stance}", influence=sh.get("influence"))
+
+    for comp in (report.get("comparators") or [])[:3]:
+        if not isinstance(comp, dict):
+            continue
+        c_label = str(comp.get("country") or comp.get("policy") or "").strip()
+        if c_label:
+            comp_id = add_node(
+                _kg_id("comparator", c_label),
+                c_label,
+                "comparator",
+                policy=comp.get("policy"),
+            )
+            add_edge(root_id, comp_id, "BENCHMARKED_AGAINST")
+
+    return list(nodes_by_id.values()), edges
+
+
 def _assemble_report(policy: str, ctx: dict[str, Any]) -> dict[str, Any]:
     """Fold every stage's structured output into the single report the UI
     consumes. Each agent produces far more than a headline number, so this
     surfaces the full retrospective / evaluative / predictive picture rather
     than a lossy summary — missing keys degrade to sensible empties so a
     partial or older run still renders."""
-    intake = ctx.get("intake", {})
-    research = ctx.get("research", {})
+    intake_research = ctx.get("intake_research", {})
+    intake = intake_research.get("intake", ctx.get("intake", {}))
+    research = intake_research if "intake" in intake_research else ctx.get("research", {})
     causality = ctx.get("causality", {})
     impact = ctx.get("impact", {})
     comparators = ctx.get("comparators", {})
-    conflict = ctx.get("conflict", {})
-    implementation = ctx.get("implementation", {})
-    budget = ctx.get("budget", {})
+    execution = ctx.get("execution", {})
+    conflict = execution.get("conflict", ctx.get("conflict", {}))
+    implementation = execution.get("implementation", ctx.get("implementation", {}))
+    budget = execution.get("budget", ctx.get("budget", {}))
     forecast = ctx.get("forecast", {})
-    stakeholders = ctx.get("stakeholders", {})
-    alternatives = ctx.get("alternatives", {})
-    redteam = ctx.get("redteam", {})
+    scrutiny = ctx.get("scrutiny", {})
+    stakeholders = scrutiny.get("stakeholders", ctx.get("stakeholders", {}))
+    alternatives = scrutiny.get("alternatives", ctx.get("alternatives", {}))
+    redteam = scrutiny.get("redTeam", ctx.get("redteam", {}))
     bars = impact.get("impact_bars", {})
     return {
         "policy": {
@@ -323,6 +475,7 @@ def _assemble_report(policy: str, ctx: dict[str, Any]) -> dict[str, Any]:
         "causalStory": {
             "surfaceRationale": causality.get("surface_rationale", ""),
             "deeperCauseChain": causality.get("deeper_cause_chain", ""),
+            "unifiedTimeline": causality.get("unified_timeline", []),
             "triggerEvents": causality.get("trigger_events", []),
             "politicalContext": causality.get("political_context", ""),
             "stakeholderPressures": causality.get("stakeholder_pressures", []),
@@ -348,7 +501,7 @@ def _assemble_report(policy: str, ctx: dict[str, Any]) -> dict[str, Any]:
         "curvePosition": forecast.get("curvePosition", {}),
         "comparators": comparators.get("comparators", []),
         "comparatorSynthesis": comparators.get("comparatorSynthesis", ""),
-        "structuralFactors": forecast.get("structuralFactors", {}),
+        "structuralFactors": causality.get("structuralFactors", forecast.get("structuralFactors", {})),
         # ----- Predictive: what follows -----
         "projection": forecast.get("projection", {}),
         "scenarios": forecast.get("scenarios", {}),
@@ -357,10 +510,7 @@ def _assemble_report(policy: str, ctx: dict[str, Any]) -> dict[str, Any]:
         # Predecessors come from Causality's prior_attempts — it already had to
         # work out what came before and why it fell short, so Comparators no
         # longer duplicates that judgment.
-        "relatedPolicies": {
-            **comparators.get("relatedPolicies", {}),
-            "predecessor": causality.get("prior_attempts", []),
-        },
+        "relatedPolicies": comparators.get("relatedPolicies", {}),
         # ----- Delivery, Friction & Fiscal Intelligence (New Pillars) -----
         "conflict": {
             "detectedConflicts": conflict.get("detected_conflicts", []),
@@ -438,12 +588,29 @@ JSON_REPAIR_SUFFIX = (
 async def _run_agent_stage(
     agent, stage: "Stage", prompt: str, job_id: str, queue: asyncio.Queue, streaming: bool = True,
 ) -> tuple[dict[str, Any], int]:
-    """Run one agent turn, yielding events into the shared async queue, and returning
-    (parsed_json, token_count)."""
-    buffer = ""
+    """Run one agent turn, yielding thinking/tool/status events into the shared async queue,
+    and returning (parsed_json, token_count). Raw JSON output is NOT streamed line-by-line."""
+    thought_buf = ""
+    in_think_tag = False
+    announced_json = False
     final_state: dict[str, Any] = {}
 
+    async def _flush_thought(force: bool = False) -> None:
+        nonlocal thought_buf
+        while "\n" in thought_buf:
+            line, thought_buf = thought_buf.split("\n", 1)
+            if line.strip():
+                await queue.put(_sse({"type": "stream", "agent": stage.name, "line": _stream_line(line.strip())}))
+        if force and thought_buf.strip():
+            await queue.put(_sse({"type": "stream", "agent": stage.name, "line": _stream_line(thought_buf.strip())}))
+            thought_buf = ""
+
     if streaming:
+        await queue.put(_sse({
+            "type": "stream",
+            "agent": stage.name,
+            "line": _stream_line(f"Running {stage.name} agent..."),
+        }))
         async for mode, payload in agent.astream(
             {"messages": [{"role": "user", "content": prompt}]},
             stream_mode=["messages", "values"],
@@ -461,11 +628,11 @@ async def _run_agent_stage(
             for tc in tool_calls:
                 t_name = tc.get("name") if isinstance(tc, dict) else getattr(tc, "name", "tool")
                 t_args = tc.get("args") if isinstance(tc, dict) else getattr(tc, "args", {})
-                arg_preview = ""
-                if isinstance(t_args, dict):
-                    arg_preview = str(t_args.get("query") or t_args.get("url") or json.dumps(t_args))
-                else:
-                    arg_preview = str(t_args)
+                arg_preview = (
+                    str(t_args.get("query") or t_args.get("url") or json.dumps(t_args))
+                    if isinstance(t_args, dict)
+                    else str(t_args)
+                )
                 await queue.put(_sse({
                     "type": "tool_start",
                     "agent": stage.name,
@@ -487,28 +654,46 @@ async def _run_agent_stage(
                     "line": _stream_line(f"Tool [{t_name}] completed: {content_preview[:80]}..."),
                 }))
 
-            # 3. LLM token generation (stream / llm_thought)
-            token = message_chunk.content
-            if not token:
-                continue
-            buffer += token
+            # 3. Stream model thinking/reasoning (additional_kwargs or <think>...</think>), NOT raw JSON
+            extra = getattr(message_chunk, "additional_kwargs", None) or {}
+            reasoning = extra.get("reasoning_content") or extra.get("reasoning") or ""
+            if isinstance(reasoning, str) and reasoning:
+                thought_buf += reasoning
+                await _flush_thought()
 
-            while "\n" in buffer:
-                line, buffer = buffer.split("\n", 1)
-                if line.strip():
-                    await queue.put(_sse({"type": "stream", "agent": stage.name, "line": _stream_line(line)}))
-            if len(buffer) >= STREAM_LINE_FLUSH_CHARS:
-                await queue.put(_sse({"type": "stream", "agent": stage.name, "line": _stream_line(buffer)}))
-                buffer = ""
+            token = message_chunk.content
+            if not isinstance(token, str) or not token:
+                continue
+
+            if "<think>" in token:
+                in_think_tag = True
+                token = token.split("<think>", 1)[1]
+            if in_think_tag:
+                if "</think>" in token:
+                    part, rest = token.split("</think>", 1)
+                    thought_buf += part
+                    await _flush_thought(force=True)
+                    in_think_tag = False
+                    token = rest
+                else:
+                    thought_buf += token
+                    await _flush_thought()
+                    continue
+
+            if token.strip() and not announced_json:
+                announced_json = True
+                await _flush_thought(force=True)
+                await queue.put(_sse({
+                    "type": "stream",
+                    "agent": stage.name,
+                    "line": _stream_line("Synthesizing structured JSON output..."),
+                }))
     else:
         final_state = await asyncio.to_thread(
             agent.invoke, {"messages": [{"role": "user", "content": prompt}]}
         )
-        latest = (final_state.get("messages") or [])
-        content_now = latest[-1].content if latest else ""
-        for line in str(content_now).splitlines():
-            if line.strip():
-                await queue.put(_sse({"type": "stream", "agent": stage.name, "line": _stream_line(line)}))
+
+    await _flush_thought(force=True)
 
     messages = final_state.get("messages", [])
     final_message = messages[-1] if messages else None
@@ -519,10 +704,12 @@ async def _run_agent_stage(
     tokens = sum(usage_totals)
     usage = getattr(final_message, "usage_metadata", None) or {}
 
-    tail = buffer.strip()
-    if tail or tokens:
-        text = f"{tail}  ·  {tokens} tokens" if tokens else tail
-        await queue.put(_sse({"type": "stream", "agent": stage.name, "line": _stream_line(text)}))
+    if tokens:
+        await queue.put(_sse({
+            "type": "stream",
+            "agent": stage.name,
+            "line": _stream_line(f"Completed synthesis · {tokens} tokens"),
+        }))
 
     content = final_message.content if final_message is not None else ""
     tool_calls_count = sum(1 for m in messages if getattr(m, "type", "") == "tool")
@@ -562,7 +749,7 @@ async def run_pipeline(
     # Clear any prior failure so a resumed job reads as running again.
     job_store.update_job(job_id, status="running", error_message=None)
     job_store.write_state(job_id, {"status": "running", "error_message": None})
-    yield _sse({"type": "job_created", "job_id": job_id})
+    yield _sse({"type": "job_created", "job_id": job_id, "tiers": get_pipeline_tiers()})
 
     stage_model, provider = _build_pipeline_model(model_id)
 
@@ -574,15 +761,16 @@ async def run_pipeline(
         return
 
     streaming = True
-    # Two agents: the retrieval stage gets the public-web tools, every other
-    # stage reasons over what Research already returned.
+    # Single tool-free agent: web search and page fetching happen deterministically
+    # prior to the pipeline so no LLM tokens are spent on tool-calling loops.
     plain_agent = create_agent(stage_model, tools=[], system_prompt=_system_prefix())
-    research_agent = create_agent(stage_model, tools=RESEARCH_TOOLS, system_prompt=_system_prefix())
 
     ctx: dict[str, Any] = {}
+    retrieved_urls: set[str] = set()
     queue: asyncio.Queue = asyncio.Queue()
 
     async def execute_stage(stage: Stage) -> tuple[Stage, dict[str, Any] | None, int, str]:
+        nonlocal retrieved_urls
         # Check cache
         cached = job_store.read_stage_output(job_id, stage.key)
         if cached is not None:
@@ -604,12 +792,46 @@ async def run_pipeline(
         await queue.put(_sse({"type": "step_start", "agent": stage.name}))
         started = time.monotonic()
 
-        agent = research_agent if stage.uses_tools else plain_agent
+        if stage.key == "intake_research" and "web_context" not in ctx:
+            prefetch_note = "pre-fetching public-web dossier prior to agent execution..."
+            job_store.append_log(job_id, stage.name, prefetch_note)
+            await queue.put(_sse({"type": "stream", "agent": stage.name, "line": _stream_line(prefetch_note)}))
+
+            async def _emit_prefetch_event(evt: dict[str, Any]) -> None:
+                kind = evt.get("kind")
+                tool = evt.get("tool", "tool")
+                if kind == "tool_start":
+                    inp = str(evt.get("input", ""))
+                    job_store.append_log(job_id, stage.name, f"Tool [{tool}] -> {inp}")
+                    await queue.put(_sse({
+                        "type": "tool_start",
+                        "agent": stage.name,
+                        "tool": tool,
+                        "input": inp[:150],
+                        "line": _stream_line(f"Tool [{tool}]: {inp[:100]}"),
+                    }))
+                elif kind == "tool_done":
+                    summary = str(evt.get("result_summary", ""))
+                    job_store.append_log(job_id, stage.name, f"Tool [{tool}] <- {summary}")
+                    await queue.put(_sse({
+                        "type": "tool_done",
+                        "agent": stage.name,
+                        "tool": tool,
+                        "result_summary": summary[:200],
+                        "line": _stream_line(f"Tool [{tool}] done: {summary[:120]}"),
+                    }))
+
+            web_context, retrieved_urls = await prefetch_policy_dossier(policy, on_event=_emit_prefetch_event)
+            ctx["web_context"] = web_context
+            fetched_note = f"pre-fetched {len(retrieved_urls)} unique public URLs"
+            job_store.append_log(job_id, stage.name, fetched_note)
+            await queue.put(_sse({"type": "stream", "agent": stage.name, "line": _stream_line(fetched_note)}))
+
+        agent = plain_agent
         prompt = _stage_prompt(stage, policy, ctx)
         result: dict[str, Any] | None = None
         tokens = 0
         failure = ""
-        retrieved = start_retrieval_ledger() if stage.uses_tools else set()
 
         json_repairs = 0
         transient_retries = 0
@@ -655,9 +877,9 @@ async def run_pipeline(
             err_msg = failure or f"{stage.name} agent returned no result."
             return stage, None, tokens, err_msg
 
-        if stage.uses_tools:
-            result, fabricated = verify_citations(result, retrieved)
-            note = f"{len(retrieved)} pages retrieved"
+        if stage.key == "intake_research":
+            result, fabricated = verify_citations(result, retrieved_urls)
+            note = f"{len(retrieved_urls)} URLs verified against pre-fetched dossier"
             if fabricated:
                 note += f"; dropped {len(fabricated)} unretrieved citation(s): {', '.join(fabricated)}"
             job_store.append_log(job_id, stage.name, note)
@@ -696,7 +918,10 @@ async def run_pipeline(
                     ctx[stage.key] = stage_result
 
             report = _assemble_report(policy, ctx)
+            nodes, edges = build_knowledge_graph(report)
+            report["knowledgeGraph"] = {"nodes": nodes, "edges": edges}
             job_store.save_report(job_id, report)
+            job_store.save_knowledge_graph(job_id, nodes, edges)
             job_store.update_job(
                 job_id,
                 status="completed",

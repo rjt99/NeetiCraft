@@ -6,24 +6,20 @@ interface PolicyCardProps {
 }
 
 function PolicyCard({ card, onSelect }: PolicyCardProps) {
-  const healthTone = card.health >= 75 ? 'good' : card.health >= 60 ? 'mid' : 'low'
-
   return (
     <button type="button" className="flashcard" onClick={() => onSelect(card.name)}>
       <div className="flashcard-top">
-        <span className="flashcard-category">{card.category}</span>
-        <span className={`flashcard-health ${healthTone}`}>
-          <strong>{card.health}</strong>
-          <span>/100</span>
-        </span>
+        <span className="flashcard-category">{card.sector}</span>
+        {card.source_url && <span className="flashcard-live-tag">Live News</span>}
       </div>
 
       <div className="flashcard-main">
         <strong className="flashcard-title">{card.name}</strong>
-        <span className="flashcard-meta">
-          {card.ministry} · Since {card.enacted}
-        </span>
-        <p className="flashcard-stat-text">{card.stat}</p>
+        <ul className="flashcard-news-points">
+          {card.news_points.map((pt, i) => (
+            <li key={i}>{pt}</li>
+          ))}
+        </ul>
       </div>
 
       <span className="flashcard-cta">Analyze →</span>

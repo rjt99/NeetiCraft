@@ -31,7 +31,7 @@ AGENT_TEMPERATURE = 0.4
 # and the runtime prompts (prompts/runtime/*.txt) now ask for full prose per
 # field with no length caps — leave generous room so neither the reasoning
 # trace nor the richer JSON answer gets truncated.
-AGENT_MAX_TOKENS = 8192
+AGENT_MAX_TOKENS = 16384
 
 # Agent output streamed to the UI is flushed into "lines" (newline, or this many
 # characters, whichever comes first) — see run_pipeline() in app/agents.py.
@@ -74,10 +74,9 @@ JOB_STATE_FILE = "state.json"
 JOB_LOG_FILE = "job.log"  # single log file per job — every stage appends here
 JOB_SUBDIRS = ("raw", "outputs", "report")
 
-# Prompt text lives on disk, not in .py source — see prompts/runtime/*.txt
+# Prompt text lives on disk, not in .py source — see prompts/*.md
 # and read_prompt() below. app/agents.py loads and $-substitutes these.
 PROMPTS_DIR = BACKEND_ROOT / "prompts"
-RUNTIME_PROMPTS_DIR = PROMPTS_DIR / "runtime"
 
 # ---------- auth ----------
 
@@ -102,8 +101,8 @@ def openrouter_api_key() -> str:
 
 
 def read_prompt(filename: str) -> str:
-    """Read a runtime prompt template from prompts/runtime/<filename>."""
-    return (RUNTIME_PROMPTS_DIR / filename).read_text(encoding="utf-8").strip()
+    """Read a prompt template from prompts/<filename>."""
+    return (PROMPTS_DIR / filename).read_text(encoding="utf-8").strip()
 
 
 # ---------- selectable models (model_config.json) ----------

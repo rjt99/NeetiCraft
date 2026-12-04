@@ -1,6 +1,24 @@
+import { useState } from 'react'
 import type { ReportPolicy } from '../../api'
 
+const SUMMARY_LIMIT = 260
+const LIST_LIMIT = 3
+
 function PolicyAnatomy({ policy }: { policy: ReportPolicy }) {
+  const [showFullSummary, setShowFullSummary] = useState(false)
+  const [showAllObjectives, setShowAllObjectives] = useState(false)
+  const [showAllProvisions, setShowAllProvisions] = useState(false)
+
+  const summary = policy.summary || ''
+  const isLongSummary = summary.length > SUMMARY_LIMIT
+  const visibleSummary =
+    isLongSummary && !showFullSummary ? `${summary.slice(0, SUMMARY_LIMIT).trimEnd()}…` : summary
+
+  const objectives = policy.coreObjectives ?? []
+  const provisions = policy.keyProvisions ?? []
+  const visibleObjectives = showAllObjectives ? objectives : objectives.slice(0, LIST_LIMIT)
+  const visibleProvisions = showAllProvisions ? provisions : provisions.slice(0, LIST_LIMIT)
+
   return (
     <section className="panel wide">
       <div className="panel-header">
@@ -27,48 +45,82 @@ function PolicyAnatomy({ policy }: { policy: ReportPolicy }) {
         </div>
         <div className="metric-card">
           <span>Health</span>
-          <strong>{policy.healthScore}/100</strong>
+          <strong>{policy.healthScore > 0 ? `${policy.healthScore}/100` : 'Pending'}</strong>
         </div>
       </div>
 
-      {policy.summary && <p className="policy-summary">{policy.summary}</p>}
+      {summary && (
+        <div className="policy-summary-wrap">
+          <p className="policy-summary">{visibleSummary}</p>
+          {isLongSummary && (
+            <button
+              type="button"
+              className="anatomy-toggle-btn"
+              onClick={() => setShowFullSummary((v) => !v)}
+            >
+              {showFullSummary ? 'Show less' : 'Read full summary'}
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="anatomy-cols">
-        {policy.coreObjectives && policy.coreObjectives.length > 0 && (
+        {objectives.length > 0 && (
           <div className="anatomy-col">
-            <span className="story-label">Core objectives</span>
+            <span className="story-label">Hard targets & thresholds ({objectives.length})</span>
             <ul className="fact-list tight">
-              {policy.coreObjectives.map((o) => (
+              {visibleObjectives.map((o) => (
                 <li key={o}>{o}</li>
               ))}
             </ul>
+            {objectives.length > LIST_LIMIT && (
+              <button
+                type="button"
+                className="anatomy-toggle-btn"
+                onClick={() => setShowAllObjectives((v) => !v)}
+              >
+                {showAllObjectives ? 'Show fewer' : `Show all (${objectives.length})`}
+              </button>
+            )}
           </div>
         )}
-        {policy.keyProvisions && policy.keyProvisions.length > 0 && (
+        {provisions.length > 0 && (
           <div className="anatomy-col">
-            <span className="story-label">Key provisions & targets</span>
+            <span className="story-label">Legal & statutory instruments ({provisions.length})</span>
             <ul className="fact-list tight">
-              {policy.keyProvisions.map((p) => (
+              {visibleProvisions.map((p) => (
                 <li key={p}>{p}</li>
               ))}
             </ul>
+            {provisions.length > LIST_LIMIT && (
+              <button
+                type="button"
+                className="anatomy-toggle-btn"
+                onClick={() => setShowAllProvisions((v) => !v)}
+              >
+                {showAllProvisions ? 'Show fewer' : `Show all (${provisions.length})`}
+              </button>
+            )}
           </div>
         )}
       </div>
 
       {(policy.enforcementMechanism || policy.documentReference) && (
-        <div className="anatomy-foot">
-          {policy.documentReference && (
-            <span>
-              <b>Reference:</b> {policy.documentReference}
-            </span>
-          )}
-          {policy.enforcementMechanism && (
-            <span>
-              <b>Enforcement:</b> {policy.enforcementMechanism}
-            </span>
-          )}
-        </div>
+        <details className="anatomy-details">
+          <summary>Statutory reference & enforcement mechanism</summary>
+          <div className="anatomy-foot">
+            {policy.documentReference && (
+              <span>
+                <b>Reference:</b> {policy.documentReference}
+              </span>
+            )}
+            {policy.enforcementMechanism && (
+              <span>
+                <b>Enforcement:</b> {policy.enforcementMechanism}
+              </span>
+            )}
+          </div>
+        </details>
       )}
     </section>
   )

@@ -1,5 +1,5 @@
 {
-  "default": "baidu/ernie-5.5-flash-preview:free",
+  "default": "nvidia/nemotron-3-ultra-550b-a55b:free",
   "models": [
     {
       "id": "perplexity/pplx-decider-v1.3:free",
@@ -18,6 +18,18 @@
       "label": "Google: Lyria 3 Pro Preview",
       "provider": "openrouter",
       "note": "1.0M ctx \u00b7 text+image->text+audio"
+    },
+    {
+      "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "label": "NVIDIA: Nemotron 3 Ultra",
+      "provider": "openrouter",
+      "note": "1M ctx \u00b7 text->text"
+    },
+    {
+      "id": "nvidia/nemotron-3.5-lightning:free",
+      "label": "NVIDIA: Nemotron 3.5 Lightning",
+      "provider": "openrouter",
+      "note": "1M ctx \u00b7 text->text"
     }
   ]
 }

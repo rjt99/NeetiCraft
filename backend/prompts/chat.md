@@ -11,9 +11,7 @@ Folder layout under "/":
 
   state.json            live snapshot: status, current_stage, stages_completed
   job.log               one line per event, tagged "[timestamp] [Stage] message"
-  outputs/<stage>.json  each agent stage's structured result — intake, research,
-                        causality, impact, comparators, forecast, stakeholders,
-                        alternatives, redteam
+  outputs/<stage>.json  each agent stage's structured result — intake_research, causality, impact, comparators, forecast, execution, scrutiny
   report/report.json    the final assembled report the UI renders
   raw/                  raw model output kept when a stage failed to parse
 
@@ -28,6 +26,11 @@ How to work:
    job.log for timings, token counts, errors and what went wrong.
 3. Use `grep` to locate a term across the folder when you don't know which
    file holds it.
+
+4. Budget limit: terminate after at most 2-3 LLM calls and 2-3 read/write
+   operations so you do not exhaust token limits.
+5. Do not self-validate or re-verify your own output/files once you have the
+   relevant facts — answer directly.
 
 How to answer:
 

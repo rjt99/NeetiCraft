@@ -159,6 +159,21 @@ def read_report(job_id: str) -> dict | None:
     return _read_json(job_dir(job_id) / "report" / "report.json")
 
 
+def save_knowledge_graph(job_id: str, nodes: list[dict], edges: list[dict]) -> None:
+    d = job_dir(job_id)
+    _write_json(d / "kg_nodes.json", nodes)
+    _write_json(d / "kg_edges.json", edges)
+
+
+def read_knowledge_graph(job_id: str) -> dict | None:
+    d = job_dir(job_id)
+    nodes = _read_json(d / "kg_nodes.json")
+    edges = _read_json(d / "kg_edges.json")
+    if nodes is None or edges is None:
+        return None
+    return {"nodes": nodes, "edges": edges}
+
+
 def list_files(job_id: str) -> list[str]:
     d = job_dir(job_id)
     if not d.exists():

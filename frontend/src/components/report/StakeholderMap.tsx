@@ -24,17 +24,6 @@ function StakeholderMap({ data }: { data?: StakeholderMapData }) {
 
       {data?.summary && <p className="policy-summary">{data.summary}</p>}
 
-      {data?.flashpoints && data.flashpoints.length > 0 && (
-        <div className="flashpoints">
-          <span className="story-label attn-label">⚠ Flashpoints</span>
-          <div className="flashpoint-chips">
-            {data.flashpoints.map((f) => (
-              <span className="flashpoint" key={f}>{f}</span>
-            ))}
-          </div>
-        </div>
-      )}
-
       <div className="stakeholder-grid">
         {ordered.map((s) => {
           const attention = s.influence === 'high' && s.stance === 'opposed'
@@ -60,8 +49,11 @@ function StakeholderMap({ data }: { data?: StakeholderMapData }) {
               {s.leverage && (
                 <p className="sh-line"><b>Leverage:</b> {s.leverage}</p>
               )}
-
-              <StatCallout stat={s.stakeStat} />
+              {s.stakeStat && (
+                <div className="sh-stat">
+                  <StatCallout stat={s.stakeStat} />
+                </div>
+              )}
             </div>
           )
         })}

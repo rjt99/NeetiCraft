@@ -21,7 +21,7 @@ function ScenarioMatrix({ scenarios }: { scenarios?: Scenarios }) {
   return (
     <section className="panel wide">
       <div className="panel-header">
-        <h2>Forecast Scenarios</h2>
+        <h2>Forecast Scenarios &amp; Triggers</h2>
         <span className="badge">Probability-weighted</span>
       </div>
 
@@ -30,6 +30,12 @@ function ScenarioMatrix({ scenarios }: { scenarios?: Scenarios }) {
           const s = scenarios[key]
           if (!s) return null
           const p = pct(s.probability)
+          const hasStructured =
+            Boolean(s.expecting?.length) ||
+            Boolean(s.triggers?.length) ||
+            Boolean(s.impacts?.length) ||
+            Boolean(s.case_study?.name)
+
           return (
             <div className={`scenario-card ${tone}`} key={key}>
               <div className="scenario-head">
@@ -39,8 +45,57 @@ function ScenarioMatrix({ scenarios }: { scenarios?: Scenarios }) {
               {p != null && (
                 <div className={`meter ${tone}`}><i style={{ width: `${p}%` }} /></div>
               )}
-              <p className="scenario-outcome">{s.outcome}</p>
-              {s.conditions && <small className="scenario-cond">Requires: {s.conditions}</small>}
+
+              {hasStructured ? (
+                <div className="scenario-structured">
+                  {s.expecting && s.expecting.length > 0 && (
+                    <div className="scenario-block">
+                      <span className="scenario-label">Expecting</span>
+                      <ul className="scenario-bullets">
+                        {s.expecting.map((pt, i) => (
+                          <li key={i}>{pt}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {s.triggers && s.triggers.length > 0 && (
+                    <div className="scenario-block">
+                      <span className="scenario-label trigger">Triggers</span>
+                      <ul className="scenario-bullets">
+                        {s.triggers.map((pt, i) => (
+                          <li key={i}>{pt}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {s.impacts && s.impacts.length > 0 && (
+                    <div className="scenario-block">
+                      <span className="scenario-label impact">Impacts</span>
+                      <ul className="scenario-bullets">
+                        {s.impacts.map((pt, i) => (
+                          <li key={i}>{pt}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {s.case_study && s.case_study.name && (
+                    <div className="scenario-case-study">
+                      <span className="scenario-label case">Case study</span>
+                      <p>
+                        <strong>{s.case_study.name}:</strong> {s.case_study.outcome}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
+                  {s.outcome && <p className="scenario-outcome">{s.outcome}</p>}
+                  {s.conditions && <small className="scenario-cond">Requires: {s.conditions}</small>}
+                </>
+              )}
             </div>
           )
         })}

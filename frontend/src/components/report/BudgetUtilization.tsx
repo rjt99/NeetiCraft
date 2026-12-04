@@ -30,6 +30,34 @@ function BudgetUtilization({ data }: BudgetUtilizationProps) {
     }
   }
 
+  const isNonBudgeted = allocatedCr === 0 && spentCr === 0
+
+  if (isNonBudgeted) {
+    return (
+      <div className="panel budget-utilization-panel">
+        <div className="panel-header">
+          <div>
+            <h2>Public Finance &amp; Fiscal Absorption Audit</h2>
+            <span className="panel-subtitle">
+              Budget estimates vs actual expenditure, lapsing funds risk, and absorption velocity
+            </span>
+          </div>
+          <div className="budget-year-pill">
+            <span>Non-Budgeted</span>
+          </div>
+        </div>
+        <div className="diagnosis-box">
+          <span className="diagnosis-label">Not a Budgeted Scheme:</span>
+          <p>
+            {rootCause ||
+              lapsingSummary ||
+              'No dedicated Union Budget allocation; administrative costs are embedded in ministry/agency budgets.'}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="panel budget-utilization-panel">
       <div className="panel-header">

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { getJobReport, type Report } from '../api'
+import { getJobReport, getServerConfig, type Report } from '../api'
 import ChatSidebar from '../components/ChatSidebar'
 import ReportView from '../components/report/ReportView'
 import RunBar from '../components/RunBar'
 import { useServerModel } from '../hooks/useServerModel'
 import { useSession } from '../session'
-import { AGENT_SEQUENCE } from '../types'
+
 
 /** Read-only view of a finished job's report — the same ReportView the analysis
  *  page shows once a run completes, loaded from the stored job artifact. */
@@ -17,6 +17,7 @@ function JobReportPage() {
   const model = useServerModel()
 
   const [report, setReport] = useState<Report | null>(null)
+  const [agentCount, setAgentCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [chatOpen, setChatOpen] = useState(false)
@@ -26,6 +27,14 @@ function JobReportPage() {
     setLoading(true)
     setError('')
     setChatOpen(false)
+
+    getServerConfig()
+      .then((cfg) => {
+        if (!cancelled && Array.isArray(cfg.tiers)) {
+          setAgentCount(cfg.tiers.reduce((sum, t) => sum + t.agents.length, 0))
+        }
+      })
+      .catch(() => {})
 
     getJobReport(jobId, user.token)
       .then((data) => {
@@ -57,8 +66,8 @@ function JobReportPage() {
             policyName={report.policy.name}
             jobId={jobId}
             model={model}
-            agentCount={AGENT_SEQUENCE.length}
-            agentsDone={AGENT_SEQUENCE.length}
+            agentCount={agentCount}
+            agentsDone={agentCount}
             totalTokens={0}
             chatOpen={chatOpen}
             onToggleChat={() => setChatOpen((open) => !open)}

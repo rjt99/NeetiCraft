@@ -32,7 +32,7 @@ _PERMISSIONS = [
 
 
 def _system_prompt(job_id: str) -> str:
-    return Template(read_prompt("chat.txt")).safe_substitute(job_id=job_id)
+    return Template(read_prompt("chat.md")).safe_substitute(job_id=job_id)
 
 
 def build_job_chat_agent(job_id: str):

@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
-import { AGENT_TIERS, type StepState } from '../types'
+import { useEffect, useMemo, useRef } from 'react'
+import type { AgentTier, StepState } from '../types'
 import { CheckIcon } from './icons'
 
 interface AgentTimelineProps {
+  tiers: AgentTier[]
   steps: StepState[]
   selectedAgent: string | null
   onSelect: (name: string) => void
@@ -16,48 +17,52 @@ interface NodePos {
   stepNum: number
 }
 
-const NODE_W = 136
+const NODE_W = 148
 const NODE_H = 48
-const CANVAS_W = 1230
-const CANVAS_H = 396
-const COL_X = [20, 192, 382, 572, 744, 916, 1082]
-const PARALLEL_Y = [24, 84, 144, 204, 264, 324]
-const CENTER_Y = (CANVAS_H - NODE_H) / 2
+const COL_GAP = 190
+const ROW_GAP = 62
+const PAD_X = 20
+const PAD_Y = 32
 
-function buildGraphLayout() {
+function buildGraphLayout(tiers: AgentTier[]) {
+  const maxRows = Math.max(1, ...tiers.map((t) => t.agents.length))
+  const canvasW = Math.max(420, tiers.length * COL_GAP + PAD_X)
+  const canvasH = Math.max(220, maxRows * ROW_GAP + PAD_Y * 2)
+
   const nodes: NodePos[] = []
   const byName = new Map<string, NodePos>()
+  const tierX: number[] = []
   let stepNum = 1
 
-  AGENT_TIERS.forEach((tier, tierIndex) => {
-    const x = COL_X[tierIndex]
-    const isParallel = tier.agents.length > 1
-    tier.agents.forEach((name, idx) => {
-      const y = isParallel ? PARALLEL_Y[idx] : CENTER_Y
-      const pos: NodePos = { name, tierIndex, x, y, stepNum: stepNum++ }
+  tiers.forEach((tier, tierIndex) => {
+    const x = PAD_X + tierIndex * COL_GAP
+    tierX.push(x)
+    const count = tier.agents.length
+    const blockH = count * NODE_H + Math.max(0, count - 1) * (ROW_GAP - NODE_H)
+    const startY = (canvasH - blockH) / 2
+    tier.agents.forEach((agent, idx) => {
+      const y = startY + idx * ROW_GAP
+      const pos: NodePos = { name: agent.name, tierIndex, x, y, stepNum: stepNum++ }
       nodes.push(pos)
-      byName.set(name, pos)
+      byName.set(agent.name, pos)
     })
   })
 
-  // Build sequential and parallel fan-out / fan-in edges between consecutive tiers
   const edges: { from: NodePos; to: NodePos }[] = []
-  for (let t = 0; t < AGENT_TIERS.length - 1; t++) {
-    const srcAgents = AGENT_TIERS[t].agents
-    const dstAgents = AGENT_TIERS[t + 1].agents
+  for (let t = 0; t < tiers.length - 1; t++) {
+    const srcAgents = tiers[t].agents
+    const dstAgents = tiers[t + 1].agents
     for (const s of srcAgents) {
       for (const d of dstAgents) {
-        const from = byName.get(s)
-        const to = byName.get(d)
+        const from = byName.get(s.name)
+        const to = byName.get(d.name)
         if (from && to) edges.push({ from, to })
       }
     }
   }
 
-  return { nodes, edges }
+  return { nodes, edges, canvasW, canvasH, tierX }
 }
-
-const { nodes: GRAPH_NODES, edges: GRAPH_EDGES } = buildGraphLayout()
 
 function edgePath(from: NodePos, to: NodePos): string {
   const x1 = from.x + NODE_W
@@ -68,7 +73,7 @@ function edgePath(from: NodePos, to: NodePos): string {
   return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`
 }
 
-function AgentTimeline({ steps, selectedAgent, onSelect }: AgentTimelineProps) {
+function AgentTimeline({ tiers, steps, selectedAgent, onSelect }: AgentTimelineProps) {
   const stepMap = new Map(steps.map((s) => [s.name, s]))
   const runningRef = useRef<HTMLButtonElement>(null)
   const runningKey = steps
@@ -82,20 +87,41 @@ function AgentTimeline({ steps, selectedAgent, onSelect }: AgentTimelineProps) {
     }
   }, [runningKey])
 
+  const { nodes, edges, canvasW, canvasH, tierX } = useMemo(
+    () => buildGraphLayout(tiers),
+    [tiers],
+  )
+
+  if (tiers.length === 0) {
+    return (
+      <div className="dag-scroll">
+        <p className="policy-summary">Loading pipeline graph from backend…</p>
+      </div>
+    )
+  }
+
   let attachedRunningRef = false
 
   return (
     <div className="dag-scroll">
-      <div className="dag-canvas" style={{ width: CANVAS_W, height: CANVAS_H }}>
-        <div className="dag-parallel-label" style={{ left: COL_X[2], width: NODE_W }}>
-          PARALLEL ({AGENT_TIERS[2].agents.length})
-        </div>
+      <div className="dag-canvas" style={{ width: canvasW, height: canvasH }}>
+        {tiers.map((tier, idx) =>
+          tier.parallel ? (
+            <div
+              key={tier.id}
+              className="dag-parallel-label"
+              style={{ left: tierX[idx], width: NODE_W }}
+            >
+              PARALLEL ({tier.agents.length})
+            </div>
+          ) : null,
+        )}
 
         <svg
           className="dag-edges"
-          width={CANVAS_W}
-          height={CANVAS_H}
-          viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}
+          width={canvasW}
+          height={canvasH}
+          viewBox={`0 0 ${canvasW} ${canvasH}`}
           aria-hidden="true"
         >
           <defs>
@@ -110,7 +136,7 @@ function AgentTimeline({ steps, selectedAgent, onSelect }: AgentTimelineProps) {
             </marker>
           </defs>
 
-          {GRAPH_EDGES.map(({ from, to }) => {
+          {edges.map(({ from, to }) => {
             const fromStatus = stepMap.get(from.name)?.status ?? 'pending'
             const toStatus = stepMap.get(to.name)?.status ?? 'pending'
             const edgeState =
@@ -131,7 +157,7 @@ function AgentTimeline({ steps, selectedAgent, onSelect }: AgentTimelineProps) {
           })}
         </svg>
 
-        {GRAPH_NODES.map((node) => {
+        {nodes.map((node) => {
           const step = stepMap.get(node.name) ?? { name: node.name, status: 'pending' as const }
           const isRunning = step.status === 'running'
           const attachRef = isRunning && !attachedRunningRef

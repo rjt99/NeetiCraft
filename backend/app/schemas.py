@@ -92,11 +92,14 @@ class ChatResponse(BaseModel):
 
 class PolicyCardOut(BaseModel):
     name: str
-    category: str
-    ministry: str
-    enacted: int
-    health: int
-    stat: str
+    sector: str
+    news_points: list[str]
+    source_url: str | None = None
+
+
+class ExplorePoliciesOut(BaseModel):
+    last_fetched_at: str | None = None
+    policies: list[PolicyCardOut]
 
 
 # ---------- Citizen Scheme Eligibility Schemas ----------

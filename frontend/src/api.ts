@@ -1,3 +1,5 @@
+import type { AgentTier } from './types'
+
 const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:8000'
 
 export interface AuthUser {
@@ -54,6 +56,7 @@ export async function apiGet<T>(path: string, token: string): Promise<T> {
 
 export interface ServerConfig {
   model: string
+  tiers?: AgentTier[]
 }
 
 export async function getServerConfig(): Promise<ServerConfig> {
@@ -196,15 +199,19 @@ export function saveSelectedModel(modelId: string) {
 
 export interface PolicyCardData {
   name: string
-  category: string
-  ministry: string
-  enacted: number
-  health: number
-  stat: string
+  sector: string
+  news_points: string[]
+  source_url?: string | null
 }
 
-export async function getPolicies(token: string): Promise<PolicyCardData[]> {
-  return apiGet<PolicyCardData[]>('/policies', token)
+export interface ExplorePoliciesResponse {
+  last_fetched_at?: string | null
+  policies: PolicyCardData[]
+}
+
+export async function getPolicies(token: string, refresh = false): Promise<ExplorePoliciesResponse> {
+  const path = refresh ? '/policies?refresh=true' : '/policies'
+  return apiGet<ExplorePoliciesResponse>(path, token)
 }
 
 // ---------- Jobs history ----------
@@ -252,9 +259,19 @@ export interface ReportPolicy {
   enforcementMechanism?: string
 }
 
+export interface UnifiedTimelineEvent {
+  date: string
+  tagline: string
+  kind: 'cause' | 'trigger' | 'policy' | string
+  status_tag?: string
+  dimension?: 'Demographic' | 'Geographic' | 'Market' | 'Political' | string | null
+  stakeholder?: { name: string; action: string } | null
+}
+
 export interface CausalStory {
   surfaceRationale: string
   deeperCauseChain: string
+  unifiedTimeline?: UnifiedTimelineEvent[]
   triggerEvents: string[]
   politicalContext: string
   stakeholderPressures: string[]
@@ -308,9 +325,13 @@ export interface Projection {
 }
 
 export interface Scenario {
-  conditions: string
-  outcome: string
   probability: string
+  expecting?: string[]
+  triggers?: string[]
+  impacts?: string[]
+  case_study?: { name: string; outcome: string } | null
+  conditions?: string
+  outcome?: string
 }
 
 export interface Comparator {
@@ -506,6 +527,25 @@ export async function checkEligibility(
   return res.json() as Promise<SchemeMatch[]>
 }
 
+export interface KGNode {
+  id: string
+  label: string
+  type: 'policy' | 'ministry' | 'scheme' | 'state' | 'stakeholder' | 'trigger' | 'comparator' | 'source' | string
+  meta?: Record<string, unknown>
+}
+
+export interface KGEdge {
+  source: string
+  target: string
+  relation: string
+  meta?: Record<string, unknown>
+}
+
+export interface KnowledgeGraphData {
+  nodes: KGNode[]
+  edges: KGEdge[]
+}
+
 export interface Report {
   policy: ReportPolicy
   // Retrospective
@@ -542,10 +582,12 @@ export interface Report {
   sources: ReportSource[]
   conflictingEvidence?: string[]
   evidenceGaps?: string[]
+  // Knowledge Graph
+  knowledgeGraph?: KnowledgeGraphData
 }
 
 export type AnalysisEvent =
-  | { type: 'job_created'; job_id: string }
+  | { type: 'job_created'; job_id: string; tiers?: AgentTier[] }
   | { type: 'step_start'; agent: string }
   | {
       type: 'step_done'

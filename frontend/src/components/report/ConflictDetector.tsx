@@ -7,7 +7,7 @@ interface ConflictDetectorProps {
 function ConflictDetector({ data }: ConflictDetectorProps) {
   if (!data || !data.detectedConflicts || data.detectedConflicts.length === 0) {
     return (
-      <div className="panel conflict-panel">
+      <div className="panel wide conflict-panel">
         <div className="panel-header">
           <h2>Cross-Scheme Policy Friction & Coherence</h2>
           <span className="badge success">Optimal Alignment</span>
@@ -34,7 +34,7 @@ function ConflictDetector({ data }: ConflictDetectorProps) {
   }
 
   return (
-    <div className="panel conflict-panel">
+    <div className="panel wide conflict-panel">
       <div className="panel-header">
         <div>
           <h2>Cross-Scheme Policy Friction & Coherence</h2>

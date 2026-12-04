@@ -27,7 +27,7 @@ import re
 import socket
 from contextvars import ContextVar
 from html.parser import HTMLParser
-from typing import Any
+from typing import Any, Awaitable, Callable
 from urllib.parse import urlparse, urlunparse
 
 import httpx
@@ -353,6 +353,147 @@ async def fetch_page(url: str) -> str:
             return f"Fetched {seen}\n\n{text}"
 
     return f"Too many redirects from {url}."
+
+
+async def _fetch_url_text(
+    url: str,
+    client: httpx.AsyncClient,
+    max_chars: int = FETCH_MAX_CHARS,
+    ledger: set[str] | None = None,
+) -> tuple[str | None, str | None]:
+    """Fetch one public URL and return (final_url, readable_text) or (None, error_msg)."""
+    seen = url
+    for _ in range(_MAX_REDIRECTS + 1):
+        reason = check_public_url(seen)
+        if reason:
+            return None, f"Refused to fetch {seen}: {reason}."
+        try:
+            res = await client.get(seen)
+        except Exception as exc:
+            return None, f"Could not fetch {seen} ({type(exc).__name__})."
+
+        if res.is_redirect and (location := res.headers.get("location")):
+            seen = str(httpx.URL(seen).join(location))
+            continue
+
+        if res.status_code >= 400:
+            return None, f"{seen} returned HTTP {res.status_code}."
+
+        content_type = res.headers.get("content-type", "")
+        if not content_type.startswith(("text/html", "text/plain", "application/xhtml")):
+            return None, f"{seen} is {content_type or 'an unknown type'}, not a readable web page."
+        if len(res.content) > FETCH_MAX_BYTES:
+            return None, f"{seen} is too large to read ({len(res.content)} bytes)."
+
+        text = _html_to_text(res.text) if "html" in content_type else res.text
+        if len(text) > max_chars:
+            text = text[:max_chars] + "\n...[truncated]"
+        if ledger is not None:
+            ledger.add(canonical_url(url))
+            ledger.add(canonical_url(seen))
+        else:
+            _record(url)
+            _record(seen)
+        return seen, text
+
+    return None, f"Too many redirects from {url}."
+
+
+async def prefetch_policy_dossier(
+    policy: str,
+    max_results_per_query: int = 5,
+    max_pages: int = 4,
+    page_char_limit: int = 4000,
+    on_event: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
+) -> tuple[str, set[str]]:
+    """Run targeted web searches and fetch top public pages prior to agent execution.
+
+    Returns (formatted_dossier, retrieved_urls) so downstream agents receive grounded
+    web evidence in a single tool-free pass while verify_citations() still validates URLs.
+    """
+    queries = [
+        f"{policy} official ministry gazette scheme India",
+        f"{policy} union budget allocation expenditure CAG PFMS",
+        f"{policy} implementation impact evaluation state performance",
+        f"{policy} global comparator international benchmark",
+    ]
+    retrieved: set[str] = set()
+
+    async def _safe_search(q: str) -> tuple[str, list[dict]]:
+        if on_event:
+            await on_event({"kind": "tool_start", "tool": "web_search", "input": q})
+        try:
+            raw = await _run_search(q, max_results_per_query)
+            kept = [
+                r for r in raw
+                if r.get("url") and not _is_blocked_domain(urlparse(r["url"]).hostname or "")
+            ]
+            if on_event:
+                await on_event({
+                    "kind": "tool_done",
+                    "tool": "web_search",
+                    "result_summary": f"{len(kept)} public results for {q!r}",
+                })
+            return q, kept
+        except Exception as exc:
+            if on_event:
+                await on_event({
+                    "kind": "tool_done",
+                    "tool": "web_search",
+                    "result_summary": f"search failed ({type(exc).__name__})",
+                })
+            return q, []
+
+    search_batches = await asyncio.gather(*(_safe_search(q) for q in queries))
+
+    sections: list[str] = [f"Search provider: {active_provider()}"]
+    candidate_urls: list[str] = []
+    seen_canon: set[str] = set()
+
+    for q, kept in search_batches:
+        if not kept:
+            sections.append(f"\n### Query: {q}\nNo public results returned.")
+            continue
+        lines = [f"\n### Query: {q}"]
+        for i, r in enumerate(kept, 1):
+            url = r["url"]
+            canon = canonical_url(url)
+            retrieved.add(canon)
+            if canon not in seen_canon:
+                seen_canon.add(canon)
+                candidate_urls.append(url)
+            lines.append(f"{i}. {r.get('title', '')}\n   URL: {url}\n   {r.get('snippet', '')[:350]}")
+        sections.append("\n".join(lines))
+
+    top_urls = candidate_urls[:max_pages]
+    if top_urls:
+        async def _fetch_and_report(u: str, client: httpx.AsyncClient):
+            if on_event:
+                await on_event({"kind": "tool_start", "tool": "fetch_page", "input": u})
+            final_url, text = await _fetch_url_text(u, client, max_chars=page_char_limit, ledger=retrieved)
+            if on_event:
+                summary = (
+                    f"fetched {final_url} ({len(text)} chars)"
+                    if final_url and text
+                    else (text or f"failed to fetch {u}")
+                )
+                await on_event({"kind": "tool_done", "tool": "fetch_page", "result_summary": summary})
+            return final_url, text
+
+        async with httpx.AsyncClient(
+            timeout=FETCH_TIMEOUT_SECONDS,
+            follow_redirects=False,
+            headers={"User-Agent": HTTP_USER_AGENT},
+        ) as client:
+            fetched = await asyncio.gather(*(_fetch_and_report(u, client) for u in top_urls))
+        sections.append("\n### Fetched Full-Page Excerpts")
+        for req_url, (final_url, text) in zip(top_urls, fetched):
+            if final_url and text:
+                sections.append(f"\n#### Source: {final_url}\n{text}")
+            elif text:
+                sections.append(f"\n#### Source: {req_url} (unfetched: {text})")
+
+    return "\n".join(sections), retrieved
 
 
 RESEARCH_TOOLS = [web_search, fetch_page]

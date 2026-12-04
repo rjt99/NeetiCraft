@@ -1,0 +1,53 @@
+{
+  "last_fetched_at": "2026-12-04T20:36:45.128874+00:00",
+  "policies": [
+    {
+      "name": "Women's Reservation Bill (Delimitation-Linked)",
+      "sector": "Governance",
+      "news_points": [
+        "Union Cabinet approved a bill to increase Lok Sabha seats by 50% and implement 33% women's reservation in Parliament and state assemblies by 2029."
+      ],
+      "source_url": "https://government.economictimes.indiatimes.com/news/policy/union-cabinet-clears-fresh-delimitation-linked-women-quota-bill/136218447"
+    },
+    {
+      "name": "Uttarakhand ASHA Workers Honorarium Hike",
+      "sector": "Social",
+      "news_points": [
+        "Uttarakhand Cabinet approved a ₹1,700 per month increase in honorarium for ASHA workers; also authorized CM to decide on honorarium hike for Anganwadi workers and helpers."
+      ],
+      "source_url": "https://government.economictimes.indiatimes.com/news/policy/uttarakhand-cabinet-approves-proposal-to-increase-asha-workers-honorarium-by-1700-per-month/136228654"
+    },
+    {
+      "name": "Himachal Pradesh Surplus Raw Water Allocation Policy",
+      "sector": "Environment",
+      "news_points": [
+        "Himachal Pradesh government announced a policy to supply surplus raw water to neighbouring states and government agencies at uniform rates, ensuring transparent valuation of water resources."
+      ],
+      "source_url": "https://government.economictimes.indiatimes.com/news/policy/himachal-to-provide-surplus-raw-water-to-neighbouring-states-govt-agencies-at-uniform-rates/136196506"
+    },
+    {
+      "name": "Gujarat Drought Relief Enhancement",
+      "sector": "Agriculture",
+      "news_points": [
+        "Gujarat government enhanced drought assistance to ₹11,000 per hectare for farmers in Devbhumi Dwarka, Jamnagar, Porbandar, and Kutch districts declared drought-affected in October."
+      ],
+      "source_url": "https://government.economictimes.indiatimes.com/news/policy/gujarat-govt-raises-drought-aid-for-farmers-in-four-districts-to-11000-per-hectare/136380208"
+    },
+    {
+      "name": "Maharashtra Mobile Tower Lease Registration Reform",
+      "sector": "Industrial",
+      "news_points": [
+        "Maharashtra government streamlined registration of lease agreements for mobile tower land, removing restrictions under the Fragmentation of Agricultural Land Act."
+      ],
+      "source_url": "https://government.economictimes.indiatimes.com/news/policy/mobile-tower-lease-registration-made-easier-in-maharashtra-minister/136453409"
+    },
+    {
+      "name": "Maharashtra Separate Property Cards for Flats Proposal",
+      "sector": "Governance",
+      "news_points": [
+        "Maharashtra government proposed issuing separate property cards for individual flats, detailing unit number, holder name, sanctioned area, rights, liabilities, and common spaces."
+      ],
+      "source_url": "https://government.economictimes.indiatimes.com/news/policy/maharashtra-govt-proposes-separate-property-cards-for-individual-flats/136196376"
+    }
+  ]
+}

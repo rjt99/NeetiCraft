@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import chat_agent, job_store
-from .agents import run_pipeline
+from .agents import build_knowledge_graph, get_pipeline_tiers, run_pipeline
 from .auth import create_access_token, get_current_user, hash_password, verify_password
 from .config import (
     CORS_ALLOW_ORIGINS,
@@ -23,14 +23,15 @@ from .config import (
     load_model_config,
     set_default_model_entry,
 )
-from .data_config import LANDING_POLICIES
 from .data_config.eligibility import match_schemes_for_citizen
+from .data_config.policies import get_explore_policies
 from .database import Base, SessionLocal, engine, get_db
 from .models import Job, LoginEvent, User, Workflow, utcnow
 from .schemas import (
     ChatRequest,
     ChatResponse,
     CitizenProfileRequest,
+    ExplorePoliciesOut,
     JobDetail,
     JobOut,
     LoginEventOut,
@@ -84,9 +85,11 @@ def health():
 
 @app.get("/config")
 def server_config():
-    """Runtime settings the UI displays — the default model, so it's visible
-    without reading the server config."""
-    return {"model": load_model_config()["default"]}
+    """Runtime settings the UI displays — default model and backend pipeline tiers."""
+    return {
+        "model": load_model_config()["default"],
+        "tiers": get_pipeline_tiers(),
+    }
 
 
 @app.get("/models")
@@ -203,9 +206,12 @@ def login_history(current: User = Depends(get_current_user), db: Session = Depen
 
 # ---------- Landing-page policy list ----------
 
-@app.get("/policies", response_model=list[PolicyCardOut])
-def list_landing_policies(current: User = Depends(get_current_user)):
-    return LANDING_POLICIES
+@app.get("/policies", response_model=ExplorePoliciesOut)
+async def list_landing_policies(
+    refresh: bool = False,
+    current: User = Depends(get_current_user),
+):
+    return await get_explore_policies(force_refresh=refresh)
 
 
 # ---------- Analysis (OpenRouter agent pipeline, SSE stream) ----------
@@ -254,7 +260,18 @@ def _owned_job(job_id: str, current: User, db: Session) -> Job:
 @app.get("/jobs", response_model=list[JobOut])
 def list_jobs(current: User = Depends(get_current_user), db: Session = Depends(get_db)):
     stmt = select(Job).where(Job.user_id == current.id).order_by(Job.created_at.desc())
-    return list(db.scalars(stmt))
+    jobs = list(db.scalars(stmt))
+    kept: list[Job] = []
+    deleted = False
+    for job in jobs:
+        if job_store.job_dir(job.job_id).is_dir():
+            kept.append(job)
+        else:
+            db.delete(job)
+            deleted = True
+    if deleted:
+        db.commit()
+    return kept
 
 
 @app.get("/jobs/{job_id}", response_model=JobDetail)
@@ -292,7 +309,28 @@ def get_job_report(job_id: str, current: User = Depends(get_current_user), db: S
     report = job_store.read_report(job_id)
     if report is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not available yet")
+    if "knowledgeGraph" not in report:
+        kg = job_store.read_knowledge_graph(job_id)
+        if kg is None:
+            nodes, edges = build_knowledge_graph(report)
+            job_store.save_knowledge_graph(job_id, nodes, edges)
+            kg = {"nodes": nodes, "edges": edges}
+        report["knowledgeGraph"] = kg
     return report
+
+
+@app.get("/jobs/{job_id}/knowledge-graph")
+def get_job_knowledge_graph(job_id: str, current: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    _owned_job(job_id, current, db)
+    kg = job_store.read_knowledge_graph(job_id)
+    if kg is None:
+        report = job_store.read_report(job_id)
+        if report is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Knowledge graph not available yet")
+        nodes, edges = build_knowledge_graph(report)
+        job_store.save_knowledge_graph(job_id, nodes, edges)
+        kg = {"nodes": nodes, "edges": edges}
+    return kg
 
 
 # ---------- Chat over one job's folder (deepagents, filesystem-scoped) ----------
