@@ -21,7 +21,7 @@ function truncateLabel(text: string, max = 22): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-function KnowledgeGraph({ data }: { data?: KnowledgeGraphData }) {
+function KnowledgeGraph({ data, compact = false }: { data?: KnowledgeGraphData; compact?: boolean }) {
   const [activeType, setActiveType] = useState<string>('all')
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
@@ -117,6 +117,49 @@ function KnowledgeGraph({ data }: { data?: KnowledgeGraphData }) {
   }, [selectedNode, filteredEdges, posMap])
 
   if (!data || nodes.length === 0) return null
+
+  if (compact) {
+    return (
+      <div className="kg-canvas-wrap compact">
+        <svg
+          className="kg-svg"
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label="Policy Knowledge Graph preview"
+        >
+          {filteredEdges.map((edge, idx) => {
+            const from = posMap.get(edge.source)
+            const to = posMap.get(edge.target)
+            if (!from || !to) return null
+            const isConflict = edge.relation === 'CONFLICTS_WITH' || edge.relation === 'IN_TENSION_WITH'
+            return (
+              <line
+                key={`${edge.source}-${edge.target}-${idx}`}
+                x1={from.x}
+                y1={from.y}
+                x2={to.x}
+                y2={to.y}
+                className={`kg-edge ${isConflict ? 'conflict' : ''}`}
+              />
+            )
+          })}
+          {positioned.map((node) => {
+            const meta = TYPE_META[node.type] ?? { label: node.type, color: '#64748b' }
+            const isRoot = node.type === 'policy'
+            const radius = isRoot ? 24 : 12
+            return (
+              <g key={node.id} transform={`translate(${node.x}, ${node.y})`} className="kg-node">
+                <circle r={radius} fill={meta.color} stroke="#cbd5e1" strokeWidth={1.5} />
+                <text y={radius + 13} textAnchor="middle" className={`kg-label ${isRoot ? 'root' : ''}`}>
+                  {truncateLabel(node.label, isRoot ? 26 : 15)}
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+      </div>
+    )
+  }
 
   return (
     <section className="panel wide">

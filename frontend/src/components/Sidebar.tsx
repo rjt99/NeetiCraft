@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import logoEmblem from '../assets/neeticraft-emblem.png'
 import type { ModelOption } from '../api'
 import {
-  EligibilityIcon,
+  FeedbackIcon,
   JobsIcon,
   ModelIcon,
   PoliciesIcon,
@@ -32,9 +32,9 @@ function Sidebar({
   const location = useLocation()
 
   const isPolicies = location.pathname === '/' || location.pathname.startsWith('/analysis/')
-  const isEligibility = location.pathname.startsWith('/eligibility')
   const isJobs = location.pathname.startsWith('/jobs')
   const isModels = location.pathname.startsWith('/models')
+  const isFeedback = location.pathname.startsWith('/feedback')
 
   const initial = (username?.charAt(0) || 'U').toUpperCase()
   const activeModel = models.find((m) => m.id === selectedModel) ?? models[0]
@@ -83,16 +83,6 @@ function Sidebar({
 
         <button
           type="button"
-          className={`sidebar-link ${isEligibility ? 'active' : ''}`}
-          onClick={() => navigate('/eligibility')}
-          title="Eligibility Diagnostic"
-        >
-          <EligibilityIcon />
-          {!collapsed && <span>Eligibility</span>}
-        </button>
-
-        <button
-          type="button"
           className={`sidebar-link ${isJobs ? 'active' : ''}`}
           onClick={() => navigate('/jobs')}
           title="Jobs"
@@ -109,6 +99,16 @@ function Sidebar({
         >
           <ModelIcon />
           {!collapsed && <span>Models</span>}
+        </button>
+
+        <button
+          type="button"
+          className={`sidebar-link ${isFeedback ? 'active' : ''}`}
+          onClick={() => navigate('/feedback')}
+          title="Feedback"
+        >
+          <FeedbackIcon />
+          {!collapsed && <span>Feedback</span>}
         </button>
       </nav>
 

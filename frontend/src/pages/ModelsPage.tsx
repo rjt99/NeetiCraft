@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import {
   addModel,
   addModelsBatch,
+  clearSessionOpenRouterKey,
   deleteModel,
   getModels,
   getOpenRouterFreeModels,
+  getSessionOpenRouterKey,
   saveSelectedModel,
   setDefaultModel,
+  setSessionOpenRouterKey,
   type ModelConfig,
   type OpenRouterFreeModel,
 } from '../api'
@@ -31,6 +34,12 @@ function ModelsPage() {
   const [note, setNote] = useState('')
   const [setAsDefault, setSetAsDefault] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+
+  // Session-only OpenRouter token (stored only in browser sessionStorage, never on server)
+  const [sessionKey, setSessionKey] = useState(() => getSessionOpenRouterKey())
+  const [keyDraft, setKeyDraft] = useState(() => getSessionOpenRouterKey())
+  const [showKey, setShowKey] = useState(false)
+  const [keySavedMsg, setKeySavedMsg] = useState('')
 
   // OpenRouter free models popup state
   const [showOpenRouterModal, setShowOpenRouterModal] = useState(false)
@@ -191,6 +200,30 @@ function ModelsPage() {
     }
   }
 
+  const handleSaveSessionKey = (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmed = keyDraft.trim()
+    setSessionOpenRouterKey(trimmed)
+    setSessionKey(trimmed)
+    setKeyDraft(trimmed)
+    setKeySavedMsg(trimmed ? 'Session token active for this tab.' : 'Cleared — using server .env token.')
+    setTimeout(() => setKeySavedMsg(''), 2500)
+  }
+
+  const handleClearSessionKey = () => {
+    clearSessionOpenRouterKey()
+    setSessionKey('')
+    setKeyDraft('')
+    setKeySavedMsg('Cleared — using server .env token.')
+    setTimeout(() => setKeySavedMsg(''), 2500)
+  }
+
+  const maskedKey = sessionKey
+    ? sessionKey.length > 10
+      ? `${sessionKey.slice(0, 6)}•••${sessionKey.slice(-4)}`
+      : '••••••'
+    : ''
+
   const models = config?.models ?? []
   const defaultId = config?.default ?? ''
   const existingIds = new Set(models.map((m) => m.id))
@@ -223,6 +256,51 @@ function ModelsPage() {
       </div>
 
       {error && <div className="analysis-error">{error}</div>}
+
+      {/* Session-Only OpenRouter Token */}
+      <form className="panel or-session-card" onSubmit={handleSaveSessionKey}>
+        <div className="panel-header">
+          <div>
+            <h2>Session OpenRouter Token</h2>
+            <p className="or-session-note">
+              Used only for this browser session (cleared on logout or tab close) — never stored on the server. Leave empty to use the server <code>.env</code> key.
+            </p>
+          </div>
+          <span className={`badge ${sessionKey ? 'good' : ''}`}>
+            {sessionKey ? `Session Token · ${maskedKey}` : 'Using Server .env Default'}
+          </span>
+        </div>
+
+        <div className="or-session-row">
+          <div className="or-session-input-wrap">
+            <input
+              id="openrouter-session-token"
+              type={showKey ? 'text' : 'password'}
+              value={keyDraft}
+              onChange={(e) => setKeyDraft(e.target.value)}
+              placeholder="sk-or-v1-... (optional, overrides .env for this session only)"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button
+              type="button"
+              className="model-action-btn"
+              onClick={() => setShowKey((v) => !v)}
+            >
+              {showKey ? 'Hide' : 'Show'}
+            </button>
+          </div>
+          <button type="submit" className="model-action-btn primary">
+            Use for Session
+          </button>
+          {sessionKey && (
+            <button type="button" className="model-action-btn danger" onClick={handleClearSessionKey}>
+              Clear
+            </button>
+          )}
+        </div>
+        {keySavedMsg && <span className="or-session-feedback">{keySavedMsg}</span>}
+      </form>
 
       <div className="models-grid">
         {/* Add Model Form */}

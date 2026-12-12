@@ -4,7 +4,7 @@ import './App.css'
 import { clearAuth, loadAuth, type AuthUser } from './api'
 import AppLayout from './components/AppLayout'
 import AnalysisPage from './pages/AnalysisPage'
-import EligibilityPage from './pages/EligibilityPage'
+import FeedbackPage from './pages/FeedbackPage'
 import HomePage from './pages/HomePage'
 import JobReportPage from './pages/JobReportPage'
 import JobsPage from './pages/JobsPage'
@@ -15,7 +15,6 @@ import ModelsPage from './pages/ModelsPage'
  *    /login            sign in (redirects to / when already signed in)
  *    /                 policy explorer
  *    /analysis/:policy one analysis run, the policy carried in the URL
- *    /eligibility      citizen scheme eligibility diagnostic
  *    /jobs             history of completed jobs
  *    /jobs/:jobId      stored report for one completed job
  *    /models           OpenRouter model management & main model selection
@@ -42,10 +41,10 @@ function App() {
       >
         <Route path="/" element={<HomePage />} />
         <Route path="/analysis/:policy" element={<AnalysisPage />} />
-        <Route path="/eligibility" element={<EligibilityPage />} />
         <Route path="/jobs" element={<JobsPage />} />
         <Route path="/jobs/:jobId" element={<JobReportPage />} />
         <Route path="/models" element={<ModelsPage />} />
+        <Route path="/feedback" element={<FeedbackPage />} />
       </Route>
 
       <Route path="*" element={<Navigate to={user ? '/' : '/login'} replace />} />

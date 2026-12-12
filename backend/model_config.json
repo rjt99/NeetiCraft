@@ -14,12 +14,6 @@
       "note": "1.0M ctx \u00b7 text->text"
     },
     {
-      "id": "google/lyria-3-pro-preview",
-      "label": "Google: Lyria 3 Pro Preview",
-      "provider": "openrouter",
-      "note": "1.0M ctx \u00b7 text+image->text+audio"
-    },
-    {
       "id": "nvidia/nemotron-3-ultra-550b-a55b:free",
       "label": "NVIDIA: Nemotron 3 Ultra",
       "provider": "openrouter",

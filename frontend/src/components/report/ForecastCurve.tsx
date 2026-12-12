@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { Projection } from '../../api'
 
 /**
@@ -5,16 +6,25 @@ import type { Projection } from '../../api'
  * trajectory as a line through a shaded confidence band (adverse low → optimistic
  * high). Pure SVG with a viewBox so it scales fluidly; no chart library.
  */
-function ForecastCurve({ projection }: { projection?: Projection }) {
+function ForecastCurve({
+  projection,
+  compact = false,
+}: {
+  projection?: Projection
+  compact?: boolean
+}) {
+  const uid = useId().replace(/:/g, '')
+  const strokeId = `curveStroke-${uid}`
+  const bandId = `curveBand-${uid}`
   const points = (projection?.points ?? []).slice().sort((a, b) => a.year - b.year)
   if (points.length < 2) return null
 
   const W = 720
-  const H = 320
+  const H = compact ? 230 : 320
   const padL = 52
   const padR = 20
-  const padT = 20
-  const padB = 40
+  const padT = compact ? 14 : 20
+  const padB = compact ? 34 : 40
 
   const years = points.map((p) => p.year)
   const minYear = Math.min(...years)
@@ -50,22 +60,17 @@ function ForecastCurve({ projection }: { projection?: Projection }) {
   const fmt = (n: number) => (Math.abs(n) >= 100 ? Math.round(n) : Math.round(n * 10) / 10)
   const unit = projection?.unit ?? ''
 
-  return (
-    <section className="panel wide">
-      <div className="panel-header">
-        <h2>Predictive Curve</h2>
-        <span className="badge accent">{projection?.metric ?? 'Projection'}{unit ? ` · ${unit}` : ''}</span>
-      </div>
-
+  const svgChart = (
+    <>
       <div className="curve-wrap">
         <svg className="forecast-curve" viewBox={`0 0 ${W} ${H}`} role="img" preserveAspectRatio="xMidYMid meet">
           <defs>
-            <linearGradient id="curveStroke" x1="0" y1="0" x2="1" y2="0">
+            <linearGradient id={strokeId} x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="#3b6ff2" />
               <stop offset="55%" stopColor="#7d63ea" />
               <stop offset="100%" stopColor="#f2823c" />
             </linearGradient>
-            <linearGradient id="curveBand" x1="0" y1="0" x2="1" y2="0">
+            <linearGradient id={bandId} x1="0" y1="0" x2="1" y2="0">
               <stop offset="0%" stopColor="#3b6ff2" stopOpacity="0.20" />
               <stop offset="100%" stopColor="#f2823c" stopOpacity="0.20" />
             </linearGradient>
@@ -81,12 +86,12 @@ function ForecastCurve({ projection }: { projection?: Projection }) {
           ))}
 
           {/* confidence band */}
-          <polygon points={band} className="curve-band" />
+          <polygon points={band} className="curve-band" style={{ fill: `url(#${bandId})` }} />
           {/* optimistic / adverse edges */}
           <polyline points={line('high')} className="curve-edge" />
           <polyline points={line('low')} className="curve-edge" />
           {/* base-case trajectory */}
-          <polyline points={line('base')} className="curve-base" />
+          <polyline points={line('base')} className="curve-base" style={{ stroke: `url(#${strokeId})` }} />
 
           {/* base-case markers + year labels */}
           {points.map((p) => (
@@ -104,6 +109,27 @@ function ForecastCurve({ projection }: { projection?: Projection }) {
         <span className="legend-item"><i className="swatch base" />Base case</span>
         <span className="legend-item"><i className="swatch band" />Confidence band (adverse–optimistic)</span>
       </div>
+    </>
+  )
+
+  if (compact) {
+    return (
+      <div className="curve-compact">
+        <div className="curve-compact-head">
+          <span className="badge accent">{projection?.metric ?? 'Projection'}{unit ? ` · ${unit}` : ''}</span>
+        </div>
+        {svgChart}
+      </div>
+    )
+  }
+
+  return (
+    <section className="panel wide">
+      <div className="panel-header">
+        <h2>Predictive Curve</h2>
+        <span className="badge accent">{projection?.metric ?? 'Projection'}{unit ? ` · ${unit}` : ''}</span>
+      </div>
+      {svgChart}
     </section>
   )
 }

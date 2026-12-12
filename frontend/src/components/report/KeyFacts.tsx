@@ -33,11 +33,13 @@ function KeyFacts({
   sources,
   conflicts,
   gaps,
+  defaultOpen = false,
 }: {
   facts: string[]
   sources: ReportSource[]
   conflicts?: string[]
   gaps?: string[]
+  defaultOpen?: boolean
 }) {
   if (facts.length === 0) return null
 
@@ -53,7 +55,7 @@ function KeyFacts({
         </span>
       </div>
 
-      <details className="anatomy-details">
+      <details className="anatomy-details" open={defaultOpen}>
         <summary>
           View grounding &amp; citations ({refs.length} sources · {facts.length} key facts
           {conflicts?.length ? ` · ${conflicts.length} conflicts` : ''}

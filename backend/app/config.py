@@ -5,6 +5,7 @@ between deployments — paths, external API settings, auth parameters,
 CORS origins, defaults — is defined here. Other modules import from this
 file rather than reading os.environ or hardcoding these values directly.
 """
+from contextvars import ContextVar, Token
 import json
 import os
 from pathlib import Path
@@ -96,8 +97,21 @@ CORS_ALLOW_ORIGINS = [
 ]
 
 
+_session_openrouter_key: ContextVar[str] = ContextVar("session_openrouter_key", default="")
+
+
+def set_session_openrouter_key(token: str | None) -> Token[str]:
+    """Bind an ephemeral per-request OpenRouter API key (never persisted)."""
+    return _session_openrouter_key.set((token or "").strip())
+
+
+def reset_session_openrouter_key(tok: Token[str]) -> None:
+    _session_openrouter_key.reset(tok)
+
+
 def openrouter_api_key() -> str:
-    return OPENROUTER_API_KEY
+    override = _session_openrouter_key.get("").strip()
+    return override if override else OPENROUTER_API_KEY
 
 
 def read_prompt(filename: str) -> str:

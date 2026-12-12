@@ -521,6 +521,7 @@ def _assemble_report(policy: str, ctx: dict[str, Any]) -> dict[str, Any]:
             "overallDeliveryScore": implementation.get("overall_delivery_score", 0),
             "failureBreakdown": implementation.get("failure_breakdown", {}),
             "statePerformance": implementation.get("state_performance", []),
+            "voterBlocs": implementation.get("voter_blocs", []),
             "rootCauseDiagnosis": implementation.get("root_cause_diagnosis", ""),
         },
         "budget": {
@@ -552,6 +553,7 @@ def _assemble_report(policy: str, ctx: dict[str, Any]) -> dict[str, Any]:
             "robustness": redteam.get("robustness", ""),
             "verdict": redteam.get("verdict", ""),
         },
+        "warRoom": scrutiny.get("warRoom", {}),
         # ----- Evidence base -----
         "keyFacts": research.get("key_facts", []),
         "sources": research.get("sources", []),

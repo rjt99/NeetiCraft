@@ -161,3 +161,28 @@ under-utilisation and lapsing funds risk.
 | `EligibilityAgent` *(new)* | **Agent** | LLM reasoning over profile + scheme corpus for eligibility |
 | `scheme_lookup` *(new)* | **Tool** | Function: queries structured eligibility criteria database |
 | `ChatAgent` | **Agent** | LLM reasoning scoped to one job's output files |
+
+
+---
+
+## 🚀 Future Roadmap — Prediction & Strategic-Shaping Engine
+
+### 1. Advanced Prediction & Simulation Modules
+- [ ] **Multi-Agent War-Gaming Simulator** — 3–5 round game-theoretic simulation with actor agents (Finance Ministry, opposition CM, conglomerates, unions) testing policy moves and counter-moves to find equilibrium.
+- [ ] **Pre-Policy "Early Signal" Radar** — Scrapes Standing Committee transcripts, ministry speeches, draft tenders, RBI/NITI Aayog working papers, and consultation dockets 6–12 months pre-enactment.
+- [ ] **Interactive "What-If" Distributional Simulator** — Live parameter sliders (funding ratios, eligibility thresholds, tax rates, sunset clauses) recalculating fiscal cost, beneficiary counts, and state budget shares.
+- [ ] **Cross-State "Policy Contagion" Forecaster** — Tracks how populist/structural policies spread to neighboring election-bound states and predicts fiscal pressure + copycat timelines.
+
+### 2. Policy Shaping & Strategic Leverage Modules
+- [ ] **Clause-Level Redline & "Trojan Horse" Amendment Engine** — Pinpoints exact sentences in draft Bills/Notifications/MoUs where small edits shift outcomes, outputting amendment text + benign public-interest rationale.
+- [ ] **Wedge & Coalition Engineering ("Fracture Finder")** — Identifies MPs, MLAs, or trade bodies within an opposing state/alliance whose constituencies need the funds to split opposition coalitions.
+- [ ] **Bureaucratic Choke-Point & Stalling Playbook** — Maps EFC, CRZ/EIA, State Revenue, CAG, and NGT bottlenecks into dual *Accelerator Playbook* (for Government) and *Friction Playbook* (PILs, RTI blitz, Standing Committee referrals).
+- [ ] **Synthetic Voter Focus Groups & Message Pre-Bunking** — Tests 5 competing narratives against regionally calibrated AI voter personas to score backlash/mobilization and pre-empt rival framing.
+
+### 3. Follow-the-Money & Narrative Control Modules
+- [ ] **Corporate Beneficiary & Tender-Linkage Graph** — Maps policy/technical eligibility criteria to listed firms, conglomerates, state PSUs, and contractor ecosystems.
+- [ ] **Announcement-vs.-Actuals ("Paper Promise") Detector** — Cross-checks Cabinet announcements against BE, RE, Actuals, and Parliament Q&A replies over 3–5 years to flag stalled "zombie schemes".
+- [ ] **Live Narrative Drift & Ally-Defection Monitor** — Tracks TV transcripts, parliamentary debates, think-tank papers, and trade filings to detect softening ally support or regional-to-national narrative breakouts.
+
+### Highest-Leverage Indian Market Differentiator
+- Pair **Clause-Level Redlining + Wedge Engineering + Announcement-vs.-Actuals** to connect legal/budgetary fine print directly to electoral and lobbying leverage.

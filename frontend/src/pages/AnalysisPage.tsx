@@ -105,6 +105,7 @@ function buildPartialReport(
           overallDeliveryScore: implementation.overall_delivery_score ?? 0,
           failureBreakdown: implementation.failure_breakdown ?? {},
           statePerformance: implementation.state_performance ?? [],
+          voterBlocs: implementation.voter_blocs ?? [],
           rootCauseDiagnosis: implementation.root_cause_diagnosis ?? '',
         }
       : undefined,
@@ -130,6 +131,7 @@ function buildPartialReport(
         }
       : undefined,
     redTeam: scrutiny.redTeam,
+    warRoom: scrutiny.warRoom,
     keyFacts: ir.key_facts ?? [],
     sources: ir.sources ?? [],
     conflictingEvidence: ir.conflicting_evidence ?? [],

@@ -12,7 +12,7 @@ import re
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, AsyncGenerator
 
 import httpx
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -197,11 +197,13 @@ async def _curate_with_micro_llm(items: list[dict[str, str]], limit: int = 6) ->
     )
     human_msg = HumanMessage(
         content=(
-            f"From these recent Indian policy news items, select the top {limit} genuine government "
-            "policies, schemes, bills, or regulatory updates (ignore non-policy fluff, appointments, or generic portals).\n"
+            f"From these recent Indian policy news items, select the top {limit} DISTINCT, "
+            "non-similar national / Union-level government schemes, Cabinet approvals, Parliamentary "
+            "bills, or central regulatory policies (avoid minor state-only items, duplicates, or two "
+            "stories on the same topic — spread selections across different sectors).\n"
             "For each, extract:\n"
-            '- "name": canonical policy/scheme/bill name (e.g. "Khelo India Sports Goods Manufacturing Scheme", not a clickbait headline)\n'
-            '- "sector": one of "Energy" | "Industrial" | "Agriculture" | "Finance" | "Environment" | "Social" | "Governance"\n'
+            '- "name": canonical Union/national policy, scheme, or bill name (e.g. "Khelo India Sports Goods Manufacturing Scheme", not a clickbait headline)\n'
+            '- "sector": one of "Energy" | "Industrial" | "Agriculture" | "Finance" | "Environment" | "Social" | "Governance" (aim for sector diversity)\n'
             '- "news_points": array of 1-2 crisp, factual bullet points about the policy update (outlay, targets, changes)\n'
             '- "source_url": exact URL from the item\n\n'
             f"Items:\n{digest}\n\n"
@@ -272,3 +274,145 @@ async def get_explore_policies(force_refresh: bool = False) -> dict[str, Any]:
     }
     _write_cache(payload)
     return payload
+
+
+def _sse_event(payload: dict[str, Any]) -> str:
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+async def stream_explore_policies() -> AsyncGenerator[str, None]:
+    """Stream RSS fetch, micro-LLM thinking, token counts, and final policies via SSE."""
+    cached = _read_cache()
+    yield _sse_event({"type": "log", "kind": "status", "text": "Fetching Union & national policy RSS feeds..."})
+
+    rss_items = await _fetch_rss_items(max_items=18)
+    yield _sse_event({
+        "type": "log",
+        "kind": "status",
+        "text": f"Collected {len(rss_items)} policy-relevant news items from {len(_RSS_FEEDS)} feeds.",
+    })
+
+    policies: list[dict[str, Any]] = []
+    tokens = 0
+
+    if rss_items and openrouter_api_key():
+        from ..agents import _parse_json, build_model
+
+        yield _sse_event({"type": "log", "kind": "status", "text": "Curating top 6 distinct national policies with default model..."})
+        digest = "\n".join(
+            f"{i + 1}. Title: {it['title']}\n   Summary: {it['description']}\n   URL: {it['url']}"
+            for i, it in enumerate(rss_items)
+        )
+        sys_msg = SystemMessage(
+            content=(
+                "You are a concise Indian public-policy news curator. "
+                "Return ONLY a single valid JSON object with key \"policies\", no markdown or extra text."
+            )
+        )
+        human_msg = HumanMessage(
+            content=(
+                "From these recent Indian policy news items, select the top 6 DISTINCT, "
+                "non-similar national / Union-level government schemes, Cabinet approvals, Parliamentary "
+                "bills, or central regulatory policies (avoid minor state-only items, duplicates, or two "
+                "stories on the same topic — spread selections across different sectors).\n"
+                "For each, extract:\n"
+                '- "name": canonical Union/national policy, scheme, or bill name\n'
+                '- "sector": one of "Energy" | "Industrial" | "Agriculture" | "Finance" | "Environment" | "Social" | "Governance"\n'
+                '- "news_points": array of 1-2 crisp, factual bullet points about the policy update (outlay, targets, changes)\n'
+                '- "source_url": exact URL from the item\n\n'
+                f"Items:\n{digest}\n\n"
+                'Return JSON: {"policies": [{"name": str, "sector": str, "news_points": [str], "source_url": str}]}'
+            )
+        )
+        try:
+            model = build_model()
+            content_parts: list[str] = []
+            thought_buf = ""
+            in_think = False
+            announced_json = False
+
+            async for chunk in model.astream([sys_msg, human_msg]):
+                usage = getattr(chunk, "usage_metadata", None) or {}
+                if usage.get("total_tokens"):
+                    tokens = int(usage["total_tokens"])
+
+                extra = getattr(chunk, "additional_kwargs", None) or {}
+                reasoning = extra.get("reasoning_content") or extra.get("reasoning") or ""
+                if isinstance(reasoning, str) and reasoning:
+                    thought_buf += reasoning
+                    while "\n" in thought_buf:
+                        line, thought_buf = thought_buf.split("\n", 1)
+                        if line.strip():
+                            yield _sse_event({"type": "log", "kind": "thinking", "text": line.strip()})
+
+                tok = chunk.content if isinstance(chunk.content, str) else ""
+                if not tok:
+                    continue
+                content_parts.append(tok)
+
+                if "<think>" in tok:
+                    in_think = True
+                    tok = tok.split("<think>", 1)[1]
+                if in_think:
+                    if "</think>" in tok:
+                        part, tok = tok.split("</think>", 1)
+                        thought_buf += part
+                        for line in thought_buf.splitlines():
+                            if line.strip():
+                                yield _sse_event({"type": "log", "kind": "thinking", "text": line.strip()})
+                        thought_buf = ""
+                        in_think = False
+                    else:
+                        thought_buf += tok
+                        continue
+
+                if tok.strip() and not announced_json:
+                    announced_json = True
+                    if thought_buf.strip():
+                        yield _sse_event({"type": "log", "kind": "thinking", "text": thought_buf.strip()})
+                        thought_buf = ""
+                    yield _sse_event({"type": "log", "kind": "status", "text": "Synthesizing policy cards JSON..."})
+
+            if thought_buf.strip():
+                yield _sse_event({"type": "log", "kind": "thinking", "text": thought_buf.strip()})
+
+            parsed = _parse_json("".join(content_parts))
+            raw_list = parsed.get("policies") if isinstance(parsed, dict) else None
+            if isinstance(raw_list, list):
+                for entry in raw_list[:6]:
+                    if not isinstance(entry, dict):
+                        continue
+                    name = str(entry.get("name") or "").strip()
+                    points = [str(p).strip() for p in (entry.get("news_points") or []) if str(p).strip()]
+                    if name and points:
+                        policies.append({
+                            "name": name[:120],
+                            "sector": str(entry.get("sector") or "Governance").strip(),
+                            "news_points": points[:2],
+                            "source_url": entry.get("source_url"),
+                        })
+        except Exception as exc:
+            yield _sse_event({
+                "type": "log",
+                "kind": "status",
+                "text": f"LLM curation fallback ({type(exc).__name__}); using heuristic extraction.",
+            })
+
+    if not policies:
+        policies = _heuristic_cards(rss_items, limit=6)
+    if not policies:
+        policies = (cached.get("policies") if cached and cached.get("policies") else LANDING_POLICIES)
+
+    payload = {
+        "last_fetched_at": datetime.now(timezone.utc).isoformat(),
+        "policies": policies[:6],
+    }
+    _write_cache(payload)
+
+    yield _sse_event({
+        "type": "log",
+        "kind": "tokens",
+        "tokens": tokens,
+        "text": f"Updated {len(payload['policies'])} policy cards · {tokens} tokens",
+    })
+    yield _sse_event({"type": "done", "data": payload})

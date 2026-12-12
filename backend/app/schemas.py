@@ -151,3 +151,22 @@ class ModelBatchItem(BaseModel):
 
 class ModelBatchCreateRequest(BaseModel):
     models: list[ModelBatchItem]
+
+
+class FeedbackCreate(BaseModel):
+    category: str = "General"
+    rating: int | None = Field(default=None, ge=1, le=5)
+    subject: str = ""
+    message: str
+
+
+class FeedbackOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    category: str
+    rating: int | None
+    subject: str
+    message: str
+    created_at: datetime

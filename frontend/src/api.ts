@@ -9,6 +9,41 @@ export interface AuthUser {
 }
 
 const STORAGE_KEY = 'policy360_auth'
+const OPENROUTER_SESSION_KEY = 'neeticraft_openrouter_session_key'
+
+export function getSessionOpenRouterKey(): string {
+  try {
+    return sessionStorage.getItem(OPENROUTER_SESSION_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+export function setSessionOpenRouterKey(key: string): void {
+  const trimmed = key.trim()
+  try {
+    if (trimmed) {
+      sessionStorage.setItem(OPENROUTER_SESSION_KEY, trimmed)
+    } else {
+      sessionStorage.removeItem(OPENROUTER_SESSION_KEY)
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearSessionOpenRouterKey(): void {
+  try {
+    sessionStorage.removeItem(OPENROUTER_SESSION_KEY)
+  } catch {
+    // ignore
+  }
+}
+
+export function openRouterHeaders(): Record<string, string> {
+  const key = getSessionOpenRouterKey().trim()
+  return key ? { 'X-OpenRouter-Key': key } : {}
+}
 
 export function loadAuth(): AuthUser | null {
   try {
@@ -25,6 +60,7 @@ export function saveAuth(user: AuthUser) {
 
 export function clearAuth() {
   localStorage.removeItem(STORAGE_KEY)
+  clearSessionOpenRouterKey()
 }
 
 export async function login(username: string, password: string): Promise<AuthUser> {
@@ -45,7 +81,11 @@ export async function login(username: string, password: string): Promise<AuthUse
 
 export async function apiGet<T>(path: string, token: string): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...openRouterHeaders(),
+    },
+    cache: 'no-store',
   })
   if (res.status === 401) throw new Error('unauthorized')
   if (!res.ok) throw new Error(`Request failed: ${res.status}`)
@@ -209,9 +249,64 @@ export interface ExplorePoliciesResponse {
   policies: PolicyCardData[]
 }
 
+export interface ExploreLogEvent {
+  type: 'log'
+  kind: 'status' | 'thinking' | 'tokens'
+  text: string
+  tokens?: number
+}
+
+export interface ExploreDoneEvent {
+  type: 'done'
+  data: ExplorePoliciesResponse
+}
+
+export type ExploreStreamEvent = ExploreLogEvent | ExploreDoneEvent
+
 export async function getPolicies(token: string, refresh = false): Promise<ExplorePoliciesResponse> {
-  const path = refresh ? '/policies?refresh=true' : '/policies'
+  const path = refresh ? `/policies?refresh=true&_t=${Date.now()}` : `/policies?_t=${Date.now()}`
   return apiGet<ExplorePoliciesResponse>(path, token)
+}
+
+export async function streamRefreshPolicies(
+  token: string,
+  onEvent: (event: ExploreStreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch(`${API_BASE}/policies/stream?_t=${Date.now()}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...openRouterHeaders(),
+    },
+    cache: 'no-store',
+    signal,
+  })
+  if (res.status === 401) throw new Error('unauthorized')
+  if (!res.ok || !res.body) throw new Error(`Stream failed: ${res.status}`)
+
+  const reader = res.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    const parts = buffer.split('\n\n')
+    buffer = parts.pop() ?? ''
+    for (const part of parts) {
+      for (const line of part.split('\n')) {
+        if (!line.startsWith('data: ')) continue
+        const payload = line.slice(6).trim()
+        if (!payload) continue
+        try {
+          onEvent(JSON.parse(payload) as ExploreStreamEvent)
+        } catch {
+          // ignore malformed SSE frame
+        }
+      }
+    }
+  }
 }
 
 // ---------- Jobs history ----------
@@ -446,11 +541,18 @@ export interface SchemeConflictReport {
 
 export interface StatePerformanceItem {
   state: string
+  political_alignment?: 'NDA' | 'INDIA' | 'Non-Aligned' | string
   target: string
   achieved: string
   gap_pct: string
   status: 'top' | 'middle' | 'lagging'
   primary_failure: string
+}
+
+export interface VoterBloc {
+  bloc: string
+  impact_type: 'benefit' | 'friction' | string
+  note: string
 }
 
 export interface FailureBreakdown {
@@ -464,7 +566,15 @@ export interface ImplementationGapReport {
   overallDeliveryScore?: number
   failureBreakdown?: FailureBreakdown
   statePerformance?: StatePerformanceItem[]
+  voterBlocs?: VoterBloc[]
   rootCauseDiagnosis?: string
+}
+
+export interface WarRoomPack {
+  ruling_pitch?: string[]
+  opposition_attack?: string[]
+  corporate_angle?: string[]
+  parliament_qa?: string[]
 }
 
 export interface HistoricalSpendTrend {
@@ -573,6 +683,7 @@ export interface Report {
   stakeholderMap?: StakeholderMap
   alternatives?: Alternatives
   redTeam?: RedTeam
+  warRoom?: WarRoomPack
   // Delivery, Friction & Fiscal Intelligence (New Features)
   conflict?: SchemeConflictReport
   implementation?: ImplementationGapReport
@@ -635,6 +746,7 @@ export async function chatWithJob(
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
+      ...openRouterHeaders(),
     },
     body: JSON.stringify({ message, history }),
   })
@@ -668,6 +780,7 @@ export async function streamAnalysis(
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
+      ...openRouterHeaders(),
     },
     body: JSON.stringify({
       policy,
@@ -700,4 +813,47 @@ export async function streamAnalysis(
       }
     }
   }
+}
+
+// ---------- User Feedback ----------
+
+export interface FeedbackItem {
+  id: number
+  username: string
+  category: string
+  rating: number | null
+  subject: string
+  message: string
+  created_at: string
+}
+
+export interface FeedbackCreateInput {
+  category: string
+  rating?: number | null
+  subject?: string
+  message: string
+}
+
+export async function getFeedback(token: string): Promise<FeedbackItem[]> {
+  return apiGet<FeedbackItem[]>('/feedback', token)
+}
+
+export async function submitFeedback(
+  token: string,
+  body: FeedbackCreateInput,
+): Promise<FeedbackItem> {
+  const res = await fetch(`${API_BASE}/feedback`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  })
+  if (res.status === 401) throw new Error('unauthorized')
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null)
+    throw new Error(detail?.detail ?? `Failed to submit feedback (${res.status})`)
+  }
+  return res.json() as Promise<FeedbackItem>
 }

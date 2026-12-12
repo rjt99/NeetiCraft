@@ -1,53 +1,59 @@
 {
-  "last_fetched_at": "2026-12-04T20:36:45.128874+00:00",
+  "last_fetched_at": "2026-12-11T12:30:42.170379+00:00",
   "policies": [
     {
-      "name": "Women's Reservation Bill (Delimitation-Linked)",
-      "sector": "Governance",
-      "news_points": [
-        "Union Cabinet approved a bill to increase Lok Sabha seats by 50% and implement 33% women's reservation in Parliament and state assemblies by 2029."
-      ],
-      "source_url": "https://government.economictimes.indiatimes.com/news/policy/union-cabinet-clears-fresh-delimitation-linked-women-quota-bill/136218447"
-    },
-    {
-      "name": "Uttarakhand ASHA Workers Honorarium Hike",
+      "name": "Women's Reservation Bill (Nari Shakti Vandan Adhiniyam)",
       "sector": "Social",
       "news_points": [
-        "Uttarakhand Cabinet approved a ₹1,700 per month increase in honorarium for ASHA workers; also authorized CM to decide on honorarium hike for Anganwadi workers and helpers."
+        "Parliament passed the bill reserving 33% of seats in Lok Sabha and state legislative assemblies for women.",
+        "Prime Minister Modi termed it a pivotal step for gender equality and women's empowerment in national decision-making."
       ],
-      "source_url": "https://government.economictimes.indiatimes.com/news/policy/uttarakhand-cabinet-approves-proposal-to-increase-asha-workers-honorarium-by-1700-per-month/136228654"
+      "source_url": "https://government.economictimes.indiatimes.com/news/policy/women-will-now-take-key-national-decisions-pm-modi-on-quota-bill-passage/136443562"
     },
     {
-      "name": "Himachal Pradesh Surplus Raw Water Allocation Policy",
-      "sector": "Environment",
-      "news_points": [
-        "Himachal Pradesh government announced a policy to supply surplus raw water to neighbouring states and government agencies at uniform rates, ensuring transparent valuation of water resources."
-      ],
-      "source_url": "https://government.economictimes.indiatimes.com/news/policy/himachal-to-provide-surplus-raw-water-to-neighbouring-states-govt-agencies-at-uniform-rates/136196506"
-    },
-    {
-      "name": "Gujarat Drought Relief Enhancement",
-      "sector": "Agriculture",
-      "news_points": [
-        "Gujarat government enhanced drought assistance to ₹11,000 per hectare for farmers in Devbhumi Dwarka, Jamnagar, Porbandar, and Kutch districts declared drought-affected in October."
-      ],
-      "source_url": "https://government.economictimes.indiatimes.com/news/policy/gujarat-govt-raises-drought-aid-for-farmers-in-four-districts-to-11000-per-hectare/136380208"
-    },
-    {
-      "name": "Maharashtra Mobile Tower Lease Registration Reform",
-      "sector": "Industrial",
-      "news_points": [
-        "Maharashtra government streamlined registration of lease agreements for mobile tower land, removing restrictions under the Fragmentation of Agricultural Land Act."
-      ],
-      "source_url": "https://government.economictimes.indiatimes.com/news/policy/mobile-tower-lease-registration-made-easier-in-maharashtra-minister/136453409"
-    },
-    {
-      "name": "Maharashtra Separate Property Cards for Flats Proposal",
+      "name": "Constitution (132nd Amendment) Bill, 2026 (Delimitation Bill)",
       "sector": "Governance",
       "news_points": [
-        "Maharashtra government proposed issuing separate property cards for individual flats, detailing unit number, holder name, sanctioned area, rights, liabilities, and common spaces."
+        "Bill introduced to carry out delimitation of parliamentary and assembly constituencies based on the 2026 census.",
+        "Proposes increase in the number of Lok Sabha and state assembly seats to reflect population changes."
       ],
-      "source_url": "https://government.economictimes.indiatimes.com/news/policy/maharashtra-govt-proposes-separate-property-cards-for-individual-flats/136196376"
+      "source_url": "https://news.google.com/rss/articles/CBMifkFVX3lxTE1kamhEQ2p0Um9iTzBCLXphOGFvMHVRSktCeXZLc0E4NDZDSW1NOTA5c0hJU3hsRWdsdm9oM1JXZWo2VXhlUUtTZG1mMlNUcm1TQzRFbHYwS1FhYk1FbVV2RVBPT2xBUE1uOTl3ZlpXV0ZLRHEta2JUal9iQUlTQQ?oc=5"
+    },
+    {
+      "name": "Sagarmala 2.0",
+      "sector": "Industrial",
+      "news_points": [
+        "Cabinet approved the second phase of the Sagarmala programme with a total outlay of ₹8,872 crore for 10 years (FY2026-27 to FY2035-36).",
+        "Aims to boost port-led development, coastal shipping, inland waterways and port-linked industrialisation."
+      ],
+      "source_url": "https://news.google.com/rss/articles/CBMifkFVX3lxTE1iZktUeGZob2VlX3Y4TkdwNEJ5NzAwb1FoSFlHYmNENEszN2dvLURpQm53ZTUtMVZMSlFKY3EtMEdvbGZxbWM4U2hPU3VHbXA4NUxsVV9aSUZxcElsSHAtaE1Kd2IwOEdFVkg4OFBoUk9yR0lUZzRSMEVNRHE1dw?oc=5"
+    },
+    {
+      "name": "GOBARdhan (National Unified Scheme for Compressed Biogas)",
+      "sector": "Energy",
+      "news_points": [
+        "Cabinet approved the scheme with an outlay of ₹23,731 crore to establish compressed biogas plants across India.",
+        "Focuses on converting agricultural residue, cattle dung and municipal waste into biogas and organic manure."
+      ],
+      "source_url": "https://news.google.com/rss/articles/CBMie0FVX3lxTFA2QVNDR3A5X2hJdFpzRFo3WnNueFlESkdqX25aQ1pJNG9mRWtzN0pHMmNncnV0X2xRWk8yVUVkenNVdzE3d1pPRGEwSGJfcUV2NVZmNnFtU1d6d3lpSXZYZEZpVzZyLXNIMFkxS1YyX0RmbW9JX21CaXFJMA?oc=5"
+    },
+    {
+      "name": "National Policy for Heritage Public-Private Partnerships",
+      "sector": "Governance",
+      "news_points": [
+        "Cabinet approved a policy framework to attract private investment for conservation and adaptive reuse of heritage sites.",
+        "Provides guidelines for revenue-sharing models, long-term leases and management partnerships for centrally protected monuments."
+      ],
+      "source_url": "https://news.google.com/rss/articles/CBMifEFVX3lxTFAtSkZxTHRGSTJzdFk1MXA0Wk5ERHNCeVk0OVFiLWFzZGIwclBpWms3NGVadC1iaFZ1dUtLTlowTFlycFdkdzhaeWN4NTNjY0UzWDNtSnZ5WTBHcTJvWm1LS096RUdxaWFCUjVxLVZ5OUFYTW1BZzlpSHNXQ2c?oc=5"
+    },
+    {
+      "name": "Central Labour Codes (Implementation Rules)",
+      "sector": "Industrial",
+      "news_points": [
+        "West Bengal cabinet approved draft rules for three of the four central labour codes (Industrial Relations, Social Security, Occupational Safety & Health).",
+        "Marks progress in state-level operationalisation of the national labour reforms passed by Parliament in 2020."
+      ],
+      "source_url": "https://government.economictimes.indiatimes.com/news/policy/bengal-govt-to-notify-rules-for-3-remaining-labour-codes-after-cabinet-nod-minister/136646837"
     }
   ]
 }

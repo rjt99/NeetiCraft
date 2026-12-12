@@ -1,5 +1,6 @@
 """NeetiCraft backend — FastAPI app with JWT auth over SQLite."""
 from contextlib import asynccontextmanager
+import json
 
 import httpx
 
@@ -14,6 +15,7 @@ from . import chat_agent, job_store
 from .agents import build_knowledge_graph, get_pipeline_tiers, run_pipeline
 from .auth import create_access_token, get_current_user, hash_password, verify_password
 from .config import (
+    BACKEND_ROOT,
     CORS_ALLOW_ORIGINS,
     DEFAULT_ADMIN_PASSWORD,
     DEFAULT_ADMIN_USERNAME,
@@ -21,17 +23,21 @@ from .config import (
     add_models_batch,
     delete_model_entry,
     load_model_config,
+    reset_session_openrouter_key,
     set_default_model_entry,
+    set_session_openrouter_key,
 )
 from .data_config.eligibility import match_schemes_for_citizen
-from .data_config.policies import get_explore_policies
+from .data_config.policies import get_explore_policies, stream_explore_policies
 from .database import Base, SessionLocal, engine, get_db
-from .models import Job, LoginEvent, User, Workflow, utcnow
+from .models import Feedback, Job, LoginEvent, User, Workflow, utcnow
 from .schemas import (
     ChatRequest,
     ChatResponse,
     CitizenProfileRequest,
     ExplorePoliciesOut,
+    FeedbackCreate,
+    FeedbackOut,
     JobDetail,
     JobOut,
     LoginEventOut,
@@ -76,6 +82,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def bind_openrouter_session_key(request: Request, call_next):
+    """Use caller-supplied X-OpenRouter-Key for this request only, else .env."""
+    tok = set_session_openrouter_key(request.headers.get("X-OpenRouter-Key"))
+    try:
+        return await call_next(request)
+    finally:
+        reset_session_openrouter_key(tok)
 
 
 @app.get("/health")
@@ -212,6 +228,15 @@ async def list_landing_policies(
     current: User = Depends(get_current_user),
 ):
     return await get_explore_policies(force_refresh=refresh)
+
+
+@app.get("/policies/stream")
+async def stream_landing_policies(current: User = Depends(get_current_user)):
+    return StreamingResponse(
+        stream_explore_policies(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 # ---------- Analysis (OpenRouter agent pipeline, SSE stream) ----------
@@ -395,3 +420,60 @@ def create_workflow(
     db.commit()
     db.refresh(wf)
     return wf
+
+
+# ---------- User Feedback (SQLite + append-only JSONL log) ----------
+
+FEEDBACK_LOG_FILE = BACKEND_ROOT / "feedback_logs.jsonl"
+
+
+@app.get("/feedback", response_model=list[FeedbackOut])
+def list_feedback(
+    current: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    stmt = select(Feedback)
+    if current.role != "admin":
+        stmt = stmt.where(Feedback.user_id == current.id)
+    stmt = stmt.order_by(Feedback.created_at.desc()).limit(100)
+    return list(db.scalars(stmt))
+
+
+@app.post("/feedback", response_model=FeedbackOut, status_code=status.HTTP_201_CREATED)
+def submit_feedback(
+    body: FeedbackCreate,
+    current: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    message = body.message.strip()
+    if not message:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Feedback message cannot be empty")
+    category = (body.category or "General").strip()[:48] or "General"
+    subject = (body.subject or "").strip()[:160]
+
+    item = Feedback(
+        user_id=current.id,
+        username=current.username,
+        category=category,
+        rating=body.rating,
+        subject=subject,
+        message=message,
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+
+    log_entry = {
+        "id": item.id,
+        "user_id": current.id,
+        "username": item.username,
+        "category": item.category,
+        "rating": item.rating,
+        "subject": item.subject,
+        "message": item.message,
+        "created_at": item.created_at.isoformat() if item.created_at else None,
+    }
+    with FEEDBACK_LOG_FILE.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(log_entry, ensure_ascii=False) + "\n")
+
+    return item
